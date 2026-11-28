@@ -2028,6 +2028,70 @@ data:
       endpoints, the leader exposes `argocd_app_info`).
     - Hosts change **only** via `deploy-rs` from `bakuran-infra`.
     
+    ## Forgejo → GitHub mirrors: the credential
+    
+    Every mirrored repository pushes to GitHub through **one** credential,
+    `forgejo-secrets/GITHUB_MIRROR_TOKEN`, which External Secrets copies from the
+    Bitwarden key `github-pat` (`docs/reference/forgejo-pipeline.md` has the flow).
+    Everything else about mirror auth is declared in `bakuran-gitops`
+    (`manifests/base/forgejo/forgejo.yaml`): the `git-mirror-auth` initContainer
+    renders `~/.git-mirror-auth` with three `insteadOf` rules and writes
+    `~/.git-credentials`, so a mirror whose remote URL is credential-free
+    (`https://github.com/owner/repo.git`, the only form Forgejo accepts) still
+    authenticates.
+    
+    **Do not use your personal `gh` token for this.** The token in `github-pat` is
+    currently the *same* OAuth credential `gh` uses, so `gh auth logout` or revoking
+    the GitHub CLI app takes all mirrors down at once — that happened on 2026-11-28.
+    Give the mirrors a credential of their own:
+    
+    1. GitHub → Settings → Developer settings → **Tokens (classic)** → Generate new
+       token, scope `repo` (add `read:org` if a mirror targets an organisation
+       repository), expiry 90 days, name `forgejo-mirror-<date>`. Fine-grained works
+       too: Contents *read and write* on the mirrored repositories. This is a
+       **human step**: minting a PAT needs sudo mode, which needs the account's
+       second factor.
+    2. Prove it before storing it, and keep it out of the transcript:
+    
+       ```bash
+       read -rs -p 'mirror PAT: ' T; echo          # not echoed, not in history
+       printf '%s' "$T" | python3 -c 'import sys,json,urllib.request; t=sys.stdin.read().strip(); r=urllib.request.Request("https://api.github.com/user",headers={"Authorization":"Bearer "+t,"User-Agent":"mirror-rotate"}); print("authenticates as", json.load(urllib.request.urlopen(r))["login"])'
+       ```
+    
+    3. Store it in Bitwarden (project `homelab-kube`, key `github-pat`):
+    
+       ```bash
+       BWS_ACCESS_TOKEN=$(grep -m1 'Machine account token' ~/projects/homelab-context/CREDENTIALS.md | sed -E 's/.*`([^`]+)`.*/\1/') \
+         bws secret edit 63c2b322-79fd-4059-b4bc-b4e1010f1bc8 --value "$T"
+       unset T
+       ```
+    
+    4. Push it into the cluster and prove the artefact the consumer reads — the
+       Secret, then the mirrors, never the command you just ran:
+    
+       ```bash
+       kubectl -n forgejo annotate externalsecret forgejo-secrets force-sync="$(date +%s)" --overwrite
+       kubectl -n forgejo get secret forgejo-secrets -o jsonpath='{.data.GITHUB_MIRROR_TOKEN}' | base64 -d | cut -c1-4   # ghp_ or github_pat
+       kubectl -n monitoring create job --from=cronjob/forgejo-mirror-check mirror-check-manual-$(date +%s)
+       kubectl -n monitoring logs -l job-name=mirror-check-manual --tail=3   # "checked N repo(s), stale: 0"
+       ```
+    
+       The running pods keep the *old* token in `.git-mirror-auth` until they
+       restart; mirrors only need the new one after the Secret changes and a push
+       runs, so a restart is not required — verify with a synced mirror rather than
+       assuming.
+    
+    **Traps, all measured on 2026-11-28:**
+    
+    - A 40-byte check proves nothing: the dead token and the new one were both 40
+      bytes. Compare the first four characters, then push something.
+    - SSH deploy keys look like the decoupling, but GitHub refuses the same key in
+      two repositories (`422 Validation Failed` on the second), so it is one key and
+      one `Host` alias per repo — strictly worse than one dedicated token.
+    - Removing userinfo from the mirror URLs is only safe while the bare-host
+      `insteadOf` rule exists; before `bakuran-gitops#248` that rule lived only in a
+      hand-appended file and a restart lost it.
+    
     ## ArgoCD
     
     ```bash
