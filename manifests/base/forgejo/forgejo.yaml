@@ -64,12 +64,28 @@ metadata:
   labels:
     app.kubernetes.io/name: forgejo
 spec:
-  # Two replicas, and every blocker is now cleared and was cleared separately: the database is
+  # ONE replica for the length of the 11.0.16 → 17.0.2 upgrade, two again straight after.
+  #
+  # Forgejo migrates its schema at startup and is not HA-ready — upstream's own words: "when Forgejo
+  # is run in HA with multiple deployments sharing the same database and storage, race conditions and
+  # duplicate executions are likely to happen". Under `Recreate` the old ReplicaSet is fully gone
+  # before the new one starts, so at two replicas *two* 17.0.2 processes would race through six major
+  # versions of migrations on one database at the same instant. One replica makes the migrator
+  # singular. The cost is known and temporary: `minAvailable: 1` over one pod pins ALLOWED DISRUPTIONS
+  # to 0, so no node drain until the follow-up commit puts the second replica back.
+  #
+  # Two replicas is the normal state, and every blocker to it was cleared separately: the database is
   # Postgres with sessions in it (2026-11-05), and `/data` is ReadWriteMany so a second pod on a
   # second node can mount it (Longhorn RWX mounted only after the FHS mount helpers landed on the
   # nodes — see modules/base.nix in bakuran-infra).
-  replicas: 2
-  # SQLite on a Longhorn volume: one writer, so never two pods.
+  replicas: 1
+  # Recreate, not RollingUpdate — and for an upgrade that is what makes this safe rather than merely
+  # fast. A rolling update would run 11.0.16 and 17.0.2 against the same Postgres at the same moment;
+  # the older binary refuses to start once the newer one has migrated ("you cannot use the newer
+  # database for this old Forgejo release"), so it would crash-loop against a schema it can no longer
+  # read while the new pod was still coming up. The original reason for Recreate — SQLite on a Longhorn
+  # volume, one writer — stopped applying when the database moved to Postgres on 2026-11-05. The
+  # strategy stayed, for this reason instead.
   strategy:
     type: Recreate
   selector:
@@ -151,7 +167,40 @@ spec:
       containers:
         - name: forgejo
           # Pinned by digest: CI fails on a floating tag.
-          image: codeberg.org/forgejo/forgejo@sha256:946243edbab116d5bb78b73ea68af6f3d69229ba1b1ed958dd82c3481167f3e0
+          #
+          # 17.0.2 (released 2026-11-18), up from 11.0.16 — and 11.x is *discontinued* upstream
+          # (forgejo.org/releases lists it among the discontinued releases), so it has not been
+          # receiving security fixes. This is six majors in one step (12 13 14 15 16 17). There is no
+          # downgrade: an older binary refuses a migrated database, so rollback is a restore of the
+          # pre-upgrade dump plus a revert of this line.
+          #
+          # Rehearsed on the staging host (.83) on 2026-11-29 against a copy of the production database
+          # and of /data/git, taking the same single jump production takes: schema 305 → 45 named
+          # migrations (`forgejo_version` 44, the last six `v17a_*`), healthy in 10 s, zero `[E]`/`[F]`,
+          # 47 repos / 6 users / 1133 issues / 2123 action runs / 22 tokens intact. Then a real push to
+          # a branch whose refs had been packed server-side, and a pull request merged through the API —
+          # the two operations 17.0.0 broke (`receive.hideRefs` written as an empty value, issue
+          # #14866) and 17.0.1 fixed. `receive.hideRefs` came out absent, as fixed 17 does, and the
+          # image's git is 2.54.0, outside the 2.42–2.49 range the bug needed anyway.
+          #
+          # One row did leave the database, deliberately: the v17a package cleanup deleted the single
+          # `package_version` named `_upload` that had zero `package_file` rows — an abandoned upload
+          # placeholder, the only such row in the estate. 65 package versions before, 64 after.
+          #
+          # `[security].SECRET_KEY` must not change in the same breath. Migration 37 re-wraps the
+          # per-repository Actions secrets with it; the rehearsal ran with a different key and both of
+          # this estate's secrets (`homelab-context` CHECKS_PACKAGE_TOKEN, `immich-pg` PACKAGE_TOKEN)
+          # failed to decrypt. The key lives in app.ini on the volume and in `forgejo-secrets`, and the
+          # two were verified byte-identical before this change.
+          #
+          # Read before the next bump: 13 validates every workflow against a YAML schema, 15 renamed the
+          # cookies (every session signs in again) and stripped admin scope from repo-specific and
+          # public-only tokens, 16 moved the git hooks to one central directory under APP_DATA_PATH and
+          # made mirror HTTP operations never follow redirects, 17 parses config durations strictly and
+          # resolves a leading-slash link in rendered Markdown against the repository root instead of
+          # the instance root. The audit for that last one found 4 files in 1205 here, all links that
+          # were already broken.
+          image: codeberg.org/forgejo/forgejo:17.0.2@sha256:879f4f10a98e3e167b32cde5f7ae3af0163d50bfacf567559a27a0e95a95670c
           ports:
             - name: http
               containerPort: 3000
