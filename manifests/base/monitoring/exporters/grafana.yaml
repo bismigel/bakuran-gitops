@@ -45,6 +45,14 @@ data:
         type: prometheus
         access: proxy
         url: http://victoriametrics.monitoring.svc:8428
+      # Logs: the estate's VictoriaLogs store (vmalert-logs alerts from it; the app's kratos logs
+      # are queryable by k8s.namespace.name). Plugin victoriametrics-logs-datasource v0.35.0 needs
+      # Grafana >=10.4.0 and VictoriaLogs >=1.54.0 — estate has 10.4.0 / v1.55.0 (measured 2026-11-29).
+      - name: VictoriaLogs
+        uid: victorialogs
+        type: victoriametrics-logs-datasource
+        access: proxy
+        url: http://victorialogs.observability.svc:9428
 ---
 apiVersion: v1
 kind: Service
@@ -119,6 +127,11 @@ spec:
             - name: storage
               mountPath: /var/lib/grafana
           env:
+            # VictoriaLogs datasource plugin, pinned to a release zip like everything else. It
+            # downloads at container start — a boot-time network dependency, accepted here because
+            # the Grafana major bump is pending; bake the plugin into the image at that bump.
+            - name: GF_INSTALL_PLUGINS
+              value: "https://github.com/VictoriaMetrics/victorialogs-datasource/releases/download/v0.35.0/victoriametrics-logs-datasource-v0.35.0.zip;victoriametrics-logs-datasource"
             - name: GF_SECURITY_ADMIN_USER
               value: admin
             # Admin password from Bitwarden (ExternalSecret `grafana-admin`).
