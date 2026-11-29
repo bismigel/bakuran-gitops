@@ -30,6 +30,11 @@ rules:
   - apiGroups: [""]
     resources: ["secrets", "configmaps"]
     verbs: ["get", "list", "watch"]
+  # Needed by --namespace-selector: it filters namespaces by label, so it must be able to list them. Read-only, the
+  # same grant otel-logs holds for the same reason.
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: ["apps"]
     resources: ["deployments", "daemonsets", "statefulsets"]
     verbs: ["get", "list", "watch", "update", "patch"]
