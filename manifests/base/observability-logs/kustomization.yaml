@@ -3,4 +3,6 @@ kind: Kustomization
 resources:
   - victorialogs.yaml
   - collector-logs.yaml
+  - vmalert-logs.yaml
+  - rules/log-alerts.yaml
   - loki-comparison.yaml
