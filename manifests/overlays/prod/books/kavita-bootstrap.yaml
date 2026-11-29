@@ -49,7 +49,10 @@ metadata:
     # THIS object: delete-and-recreate, which re-runs it once. Safe because the Job is idempotent by
     # construction (its own header, steps 1-4). Deliberately not a Job-wide default: Replace on a
     # Deployment would restart it on every sync.
-    argocd.argoproj.io/sync-options: Replace=true
+    # Force as well as Replace: a changed pod template is immutable on a Job, so a plain
+    # `kubectl replace` fails and the Application stays OutOfSync. Replace --force deletes and
+    # recreates, which is what a one-shot Job needs (see jellyfin-bitrate.yaml for the failure).
+    argocd.argoproj.io/sync-options: Replace=true,Force=true
 spec:
   backoffLimit: 0
   ttlSecondsAfterFinished: 3600

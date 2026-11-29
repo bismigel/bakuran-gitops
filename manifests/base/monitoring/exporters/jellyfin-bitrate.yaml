@@ -43,7 +43,12 @@ metadata:
     # Same reason as kavita-bootstrap: a completed Job's pod template cannot be patched, so the
     # python:3.12-alpine digest refresh (2026-11-29) left this OutOfSync with nothing to apply.
     # Replace is scoped to this object -- delete-and-recreate, one re-run.
-    argocd.argoproj.io/sync-options: Replace=true
+    # Force as well as Replace: ArgoCD's Replace is `kubectl replace`, and a Job whose pod
+    # template changed fails that as immutable ("field is immutable", observed 2026-11-29 --
+    # the sync reported OutOfSync forever while every retry failed the same way). Force is
+    # `kubectl replace --force`, i.e. delete then create, which is the operation that can
+    # actually re-run a completed Job.
+    argocd.argoproj.io/sync-options: Replace=true,Force=true
 spec:
   backoffLimit: 2
   template:
