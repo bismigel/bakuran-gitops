@@ -44,6 +44,12 @@ metadata:
     # Wave 5: after the ExternalSecrets (wave 0) have written `kavita-secrets`, so the
     # pod's secretKeyRef resolves on a fresh cluster too. Not a hook - see the header.
     argocd.argoproj.io/sync-wave: "5"
+    # A completed Job's pod template cannot be patched, so bumping the image inside it (2026-11-29,
+    # curl 8.11.1 -> 8.23.0) left the Application OutOfSync with nothing to apply. Replace scoped to
+    # THIS object: delete-and-recreate, which re-runs it once. Safe because the Job is idempotent by
+    # construction (its own header, steps 1-4). Deliberately not a Job-wide default: Replace on a
+    # Deployment would restart it on every sync.
+    argocd.argoproj.io/sync-options: Replace=true
 spec:
   backoffLimit: 0
   ttlSecondsAfterFinished: 3600
