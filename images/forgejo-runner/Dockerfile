@@ -17,11 +17,21 @@
 #
 # Pinned base: the same digest the Deployment runs today (data.forgejo.org/forgejo/runner:13). A floating tag
 # here would mean the toolchain under every job changes without a commit.
-FROM data.forgejo.org/forgejo/runner:13@sha256:568cea8c15ddc01fc8f330124892f572af7db37fa28344a2c1914405793bf61d
+#
+# 2026-11-29: brought up to the digest the Deployment pins (v13.2.2). The two had drifted --
+# the Deployment was refreshed by the base-image wave and this line was not, which is exactly the
+# skew the sentence above exists to prevent. A runner image built from an older base than the one
+# running is a toolchain nobody declared.
+FROM data.forgejo.org/forgejo/runner:13@sha256:a8543a45fe62bebef0534d5c223cf485d3294e6dd2e42a82dbcbfd40c54a6a22
 
 # Build-time pin for trivy: the manifest used to fetch this at container start, which turned an unpinned scanner
 # into a scan that fails on a day nobody changed this repository. Bump it here, in a pull request.
 ARG TRIVY_VERSION=0.76.2
+
+# Renovate, pinned. It is not in Alpine's repositories, and fetching it at job time would be the
+# same mistake trivy's ARG above exists to prevent: a tool that changes on a day nobody changed
+# this repository. Bump it here, in a pull request, like trivy.
+ARG RENOVATE_VERSION=45.4.0
 
 USER root
 
@@ -35,6 +45,7 @@ USER root
 #   buildah + netavark   image builds, with --storage-driver vfs (overlay-on-overlay is refused in a container)
 #   postgresql16         `scripts/ci-postgres.sh` starts a throwaway server on 127.0.0.1 for the DB tests
 #   trivy                the image scan, fetched from its pinned release
+#   renovate             the weekly dependency sweep (.forgejo/workflows/renovate.yml), from npm
 #
 # Deliberately NOT here, with the reason: kubeconform (no Alpine package; its half is the kustomize render), nix
 # (a decision about what the runner's job is, not a package to add).
@@ -44,13 +55,16 @@ RUN apk add --no-cache \
  && curl -sfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
       | tar -xz -C /usr/local/bin trivy \
  && trivy --version \
- && rm -rf /var/cache/apk/*
+ && npm install -g "renovate@${RENOVATE_VERSION}" \
+ && renovate --version \
+ && rm -rf /var/cache/apk/* /root/.npm
 
 # Provenance, printed by the workflow that builds this image: which commit produced the toolchain under every job.
 LABEL org.opencontainers.image.title="bakuran CI runner" \
       org.opencontainers.image.description="forgejo-runner 13 + the estate's check toolset, baked in" \
       org.opencontainers.image.source="https://git.bismigel.dev/bismigel/bakuran-gitops" \
-      bakuran.dev/trivy-version="${TRIVY_VERSION}"
+      bakuran.dev/trivy-version="${TRIVY_VERSION}" \
+      bakuran.dev/renovate-version="${RENOVATE_VERSION}"
 
 # The base image's entrypoint (`forgejo-runner`) is what both `daemon` and `one-job` are subcommands of.
 # Nothing is overridden on purpose: the manifest decides which one runs.
