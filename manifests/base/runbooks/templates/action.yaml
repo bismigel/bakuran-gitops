@@ -53,6 +53,9 @@ spec:
         - - name: longhorn-volume-faulted
             when: '"{{workflow.parameters.action}}" == "longhorn-volume-faulted"'
             template: run-longhorn-volume-faulted
+        - - name: mail-delivery-failing
+            when: '"{{workflow.parameters.action}}" == "mail-delivery-failing"'
+            template: run-mail-delivery-failing
         - - name: netdev-collect-broken
             when: '"{{workflow.parameters.action}}" == "netdev-collect-broken"'
             template: run-netdev-collect-broken
@@ -198,6 +201,25 @@ spec:
           kubectl -n longhorn-system get pods -l app=longhorn-manager -o wide
           
           printf '\nverdict: %s\n' 'Faulted with all nodes Ready means a replica disk failed or was evicted, not a node outage - the volume still serves reads from its remaining replica and the repair is a rebuild, not a restore. Faulted with a node NotReady is the case where doing nothing for an hour is what turns a rebuild into a restore from backup.'
+          ) 2>&1 | { mkdir -p /tmp && tee /tmp/verdict.txt; }
+      outputs:
+        parameters:
+          - name: verdict
+            valueFrom:
+              path: /tmp/verdict.txt
+
+    # mail-delivery-failing - Mail is not leaving the instance - nobody can verify an address, reset a password or accept an invite
+    - name: run-mail-delivery-failing
+      script:
+        image: registry.bismigel.dev/ops-run@sha256:6022b133b68a966c7a73be56604eb3dbc5441638d35b205848c13cc215ed4cfb
+        command: [/bin/sh]
+        source: |
+          (
+          kubectl -n easyshortlist logs deploy/kratos --since=2h | grep -E 'Unable to send email' | tail -5
+          ./scripts/check-secret-drift.sh
+          kubectl -n easyshortlist get pods -l app.kubernetes.io/name=kratos -o jsonpath='{.items[0].status.startTime}'
+          
+          printf '\nverdict: %s\n' 'status 4 in courier_messages is abandoned and status 1/3 older than a few minutes is stuck. "authentication failed" means the credentials the pod holds are wrong or stale — a rotation that never reached this pod. check-secret-drift.sh answers exactly that: it compares the Secret last-write time with the pod start time, so a pod older than the Secret is named.'
           ) 2>&1 | { mkdir -p /tmp && tee /tmp/verdict.txt; }
       outputs:
         parameters:
