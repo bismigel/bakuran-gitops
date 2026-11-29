@@ -38,6 +38,11 @@ rules:
   - apiGroups: ["apps"]
     resources: ["deployments", "daemonsets", "statefulsets"]
     verbs: ["get", "list", "watch", "update", "patch"]
+  # CronJobs too: reloader watches them as well and logs
+  # "Failed to list cronjobs ... forbidden" on every Secret change in the namespace without this.
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: ["extensions", "apps"]
     resources: ["deployments"]
     verbs: ["get", "list", "watch", "update", "patch"]
