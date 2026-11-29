@@ -54,7 +54,7 @@ spec:
     spec:
       containers:
         - name: kavita
-          image: linuxserver/kavita:version-v0.9.1.4@sha256:49be245da019056e5627f0c01d46871a89b25683aa0b68c7c7afac3918bca0f5
+          image: linuxserver/kavita:version-v0.9.1.4@sha256:4634afda85a8d0303e6973174700f89814fe2b8dd9ebd4659d38a97294fff9b6
           securityContext:
             allowPrivilegeEscalation: false
             seccompProfile:

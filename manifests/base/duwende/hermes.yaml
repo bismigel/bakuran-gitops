@@ -236,7 +236,7 @@ spec:
         fsGroup: 10000
       initContainers:
         - name: fetch-tools
-          image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+          image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -250,7 +250,7 @@ spec:
           volumeMounts:
             - { name: tools, mountPath: /opt/bin }
         - name: seed-data
-          image: busybox:1.36@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+          image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -268,7 +268,7 @@ spec:
             - { name: context, mountPath: /context, readOnly: true }
             - { name: cron-seed, mountPath: /cron-seed, readOnly: true }
         - name: seed-skills
-          image: busybox:1.36@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+          image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -284,7 +284,7 @@ spec:
             - { name: skills, mountPath: /skills, readOnly: true }
       containers:
         - name: hermes
-          image: nousresearch/hermes-agent:stable@sha256:e6d81ae52ebf6a43efa529701405509f20054ba818f179ddd748bed4f8af584c
+          image: nousresearch/hermes-agent:stable@sha256:bc79a80fc9cb97521f4380c5d5b2ad88e2469e50fc1d5027339bbb42cc206854
           workingDir: /opt/data
           args: ["gateway", "run"]
           ports:
@@ -332,7 +332,7 @@ spec:
           # findings (brotli CVE-2026-111497 plus curl/libcurl and friends), every one of them fixed upstream; the
           # current `alpine` digest is a **clean scan at CRITICAL/HIGH**. Measured with the same scanner CI runs
           # (trivy 0.76.2): `trivy image --severity CRITICAL,HIGH` on the old digest -> 18 findings, on this one -> 0.
-          image: nginx:alpine@sha256:0563c36f94a6d3ec3584161b77859f740f7e20b4853f52c796a864ce6908e8ea
+          image: nginx:alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
           ports:
             - { name: cfproxy, containerPort: 8788 }
           env:

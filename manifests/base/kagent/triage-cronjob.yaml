@@ -54,7 +54,7 @@ spec:
               # insecure-registries config. So the toolset belongs in ZOT, and pushing there needs the writer
               # credential that lives in the image-publishing repos. Once that secret exists on this repository's CI,
               # the workflow merged in homelab-context already targets zot and this line becomes a pin.
-              image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+              image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
               command: ["/bin/sh", "-c"]
               args:
                 # Temporary, until the toolset is publishable to zot: `apk update` first and retried together with the

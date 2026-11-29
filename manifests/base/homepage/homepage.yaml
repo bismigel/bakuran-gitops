@@ -256,7 +256,7 @@ spec:
       serviceAccountName: homepage
       initContainers:
         - name: seed-config
-          image: busybox:1.36@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+          image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
           command: ["sh", "-c"]
           args:
             - |
@@ -267,7 +267,7 @@ spec:
             - { name: config, mountPath: /config }
       containers:
         - name: homepage
-          image: ghcr.io/gethomepage/homepage:latest@sha256:19c5c09184458a41b7b5915e71463a39f36cd33540f41bdbed008791b8182d5f
+          image: ghcr.io/gethomepage/homepage:latest@sha256:019d8f063a7299e7c1c51ee4a70b692291809af3244894fbec2c2ac7d1f71b18
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
