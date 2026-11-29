@@ -2,10 +2,6 @@
   "_comment": "CRITICAL findings that predate the scan having a working trigger (2026-11-15). Each image lists the CVEs known at baseline time. A finding NOT in this list fails the build; an entry here for an image no longer deployed fails too, so the baseline cannot rot. Burn it down by bumping images and removing entries.",
   "generated": "2026-11-29",
   "images": {
-    "docker.io/curlimages/curl:8.11.1": [
-      "CVE-2026-111497",
-      "CVE-2026-31789"
-    ],
     "docker.io/vaultwarden/server:1.37.5": [
       "CVE-2026-44172",
       "CVE-2026-49261"
