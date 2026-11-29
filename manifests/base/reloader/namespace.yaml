@@ -1,0 +1,11 @@
+# Its own namespace: reloader reads Secrets in the namespaces it is told to watch, so it is a small, isolated process
+# with a restricted pod security level rather than another container in an app namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: reloader
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

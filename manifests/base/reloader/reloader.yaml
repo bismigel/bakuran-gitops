@@ -1,0 +1,114 @@
+# reloader (stakater/reloader): rolls a Deployment when the Secret or ConfigMap it consumes changes.
+#
+# Why it exists (2026-11-29): env vars from `secretKeyRef` are read once, at container start, and nothing restarts a
+# Deployment when a Secret changes. The SMTP credentials in `easyshortlist-secrets` were rotated, the app pods rolled
+# and picked them up, the Kratos pod did not — and Kratos spent days failing every verification and recovery email
+# ("535 5.7.8 authentication failed", message abandoned after six attempts). Nothing user-facing said so. That is the
+# class of failure this component removes: rotate in Bitwarden, ESO rewrites the Secret, reloader rolls the consumers.
+#
+# Not a kustomize checksum annotation: the Secret is produced by ESO at runtime from Bitwarden, so nothing in git
+# changes when a value rotates and the hash would be a constant — a guard that cannot fail.
+#
+# Opted in by name, never by `auto`: a pod template carries
+#   secret.reloader.stakater.com/reload: "<secret-name>"
+# so a workload gets exactly the Secrets it reads, and the blast radius of an annotation typo is "no restart".
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: reloader
+  namespace: reloader
+  labels: {app.kubernetes.io/name: reloader}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: reloader
+  labels: {app.kubernetes.io/name: reloader}
+rules:
+  # Read-only: reloader never writes the objects it watches; it edits Deployments (below) and nothing else.
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "daemonsets", "statefulsets"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: ["extensions", "apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  # Events so a roll is visible in `kubectl describe deploy` rather than only in reloader's own log.
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: reloader
+  labels: {app.kubernetes.io/name: reloader}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: reloader
+subjects:
+  - {kind: ServiceAccount, name: reloader, namespace: reloader}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reloader
+  namespace: reloader
+  labels: {app.kubernetes.io/name: reloader}
+spec:
+  selector: {app.kubernetes.io/name: reloader}
+  ports:
+    - {name: http, port: 9090, targetPort: 9090}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reloader
+  namespace: reloader
+  labels: {app.kubernetes.io/name: reloader}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: reloader}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: reloader}
+    spec:
+      serviceAccountName: reloader
+      # One namespace only: the informers stay cheap and a Secret elsewhere in the estate is not read by this process.
+      # Adding a consumer namespace means naming it here, deliberately.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: reloader
+          # Tag for humans, digest for the cluster: a tag can be repointed at different code (check-image-digests).
+          image: ghcr.io/stakater/reloader:v1.2.1@sha256:e989909133e9fa2b0e69d814b7d1f313696b626a54e3e9b53626f3d968cf15c8
+          args:
+            - --namespaces-to-watch=easyshortlist
+            - --log-level=info
+            - --reload-strategy=annotations
+            - --sync-after-restart=true     # a reloader restart re-syncs, so a roll missed while it was down still happens
+          ports:
+            - {name: http, containerPort: 9090}
+          livenessProbe:
+            httpGet: {path: /healthz, port: 9090}
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: {path: /healthz, port: 9090}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
