@@ -53,6 +53,16 @@ data:
         type: victoriametrics-logs-datasource
         access: proxy
         url: http://victorialogs.observability.svc:9428
+      # Alertmanager: Grafana's native Alerting UI (firing groups, silences, notification status).
+      # Evaluation stays in vmalert/vmalert-logs — recording rules, LogsQL and GitOps live there;
+      # Grafana displays, it does not replace them. Both vmalert instances notify this same pair.
+      - name: Alertmanager
+        uid: alertmanager
+        type: alertmanager
+        access: proxy
+        url: http://alertmanager.monitoring.svc:9093
+        jsonData:
+          implementation: prometheus
 ---
 apiVersion: v1
 kind: Service
