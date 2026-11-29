@@ -84,8 +84,10 @@ spec:
       labels: {app.kubernetes.io/name: reloader}
     spec:
       serviceAccountName: reloader
-      # One namespace only: the informers stay cheap and a Secret elsewhere in the estate is not read by this process.
-      # Adding a consumer namespace means naming it here, deliberately.
+      # Scope of *reload actions*, not of what this process may read: the ClusterRole still grants list/watch on
+      # secrets and configmaps cluster-wide (that is how informers work), and the selector below decides which
+      # namespaces' changes it acts on. Tighter design: KUBERNETES_NAMESPACE=easyshortlist via the downward API plus a
+      # namespaced Role (the binary honours that env var) — a follow-up, not changed tonight.
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -104,12 +106,14 @@ spec:
             - --sync-after-restart=true     # a reloader restart re-syncs, so a roll missed while it was down still happens
           ports:
             - {name: http, containerPort: 9090}
+          # TCP, not HTTP: v1.2.1 serves no /healthz — a probe there 404s and the kubelet kills a healthy process
+          # every 30s (seen live, after it had already logged "added namespace to be watched: easyshortlist").
           livenessProbe:
-            httpGet: {path: /healthz, port: 9090}
+            tcpSocket: {port: 9090}
             initialDelaySeconds: 20
             periodSeconds: 30
           readinessProbe:
-            httpGet: {path: /healthz, port: 9090}
+            tcpSocket: {port: 9090}
             initialDelaySeconds: 10
             periodSeconds: 15
           resources:
