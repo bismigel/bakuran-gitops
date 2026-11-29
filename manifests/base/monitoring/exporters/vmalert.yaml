@@ -45,7 +45,7 @@ spec:
               topologyKey: kubernetes.io/hostname
       containers:
         - name: vmalert
-          image: victoriametrics/vmalert:v1.93.14@sha256:5cfa7ac31f48d9679d9987adb0f2e920aaf80c34f498585a8cc28c051eaa51d5
+          image: victoriametrics/vmalert:v1.157.0@sha256:c550cfc345a1f3e130a3c78b3f5a910122448c66b3008d9a29eaa0559e9a23dd
           args:
             - -rule=/etc/rules/*.yml
             # Re-read the rule files when the mounted ConfigMap changes (2026-11-25). Without it a

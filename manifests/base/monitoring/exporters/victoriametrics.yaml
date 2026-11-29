@@ -98,7 +98,7 @@ spec:
         kubernetes.io/hostname: sitaw-amd
       containers:
         - name: victoriametrics
-          image: victoriametrics/victoria-metrics:v1.93.14@sha256:077dd0e569d0ee0e0fbdbf8bb227cd1d222f462051e88024f1eb3aa7fec3e733
+          image: victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20
           args:
             # Its own config, written for this parser: 16 scrape jobs, one global interval, nothing else.
             - -promscrape.config=/etc/prometheus/prometheus.yml
