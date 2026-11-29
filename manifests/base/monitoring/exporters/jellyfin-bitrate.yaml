@@ -39,6 +39,11 @@ kind: Job
 metadata:
   name: jellyfin-unlimited-bitrate-v2
   namespace: monitoring
+  annotations:
+    # Same reason as kavita-bootstrap: a completed Job's pod template cannot be patched, so the
+    # python:3.12-alpine digest refresh (2026-11-29) left this OutOfSync with nothing to apply.
+    # Replace is scoped to this object -- delete-and-recreate, one re-run.
+    argocd.argoproj.io/sync-options: Replace=true
 spec:
   backoffLimit: 2
   template:
