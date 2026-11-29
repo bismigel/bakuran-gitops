@@ -38,7 +38,10 @@ USER root
 # The toolset, in the order the checks need it:
 #   python3 + py3-yaml   yamllint, and every workflow's small scripts
 #   go                   the checks are Go (ADR 0016) and one job builds them
-#   nodejs               actions/checkout and the other JS actions
+#   nodejs + npm         actions/checkout and the other JS actions; npm is a SEPARATE Alpine
+#                        package from nodejs, and its absence is what failed the first build of
+#                        this image that tried `npm install -g renovate` (2026-11-29): the pod has
+#                        node v24.22.3 and no npm at all, so the install died before renovate.
 #   kustomize            `kubectl kustomize` is how the manifests are rendered before they are validated
 #   hugo + pandoc        bismigel-site: org -> markdown -> site
 #   kubectl              every check that reads the cluster
@@ -50,7 +53,7 @@ USER root
 # Deliberately NOT here, with the reason: kubeconform (no Alpine package; its half is the kustomize render), nix
 # (a decision about what the runner's job is, not a package to add).
 RUN apk add --no-cache \
-        python3 py3-yaml go nodejs yamllint curl jq kustomize hugo pandoc kubectl buildah netavark \
+        python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark \
         postgresql16 \
  && curl -sfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
       | tar -xz -C /usr/local/bin trivy \
