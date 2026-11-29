@@ -187,7 +187,7 @@ spec:
               # py3-yaml, yamllint, postgresql16) and never recovers, because add does not refresh the index. A
               # fresh index fetch is what actually makes the packages resolvable.
               n=0
-              until apk update >/dev/null 2>&1 && apk add --no-cache python3 py3-yaml go nodejs yamllint curl jq kustomize hugo pandoc kubectl buildah netavark postgresql16 >/dev/null; do
+              until apk update >/dev/null 2>&1 && apk add --no-cache python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark postgresql16 >/dev/null; do
                 n=$((n+1))
                 if [ "$n" -ge 6 ]; then
                   echo "apk add failed after $n attempts; refusing to run a runner without its tools" >&2
@@ -202,6 +202,14 @@ spec:
                 curl -sfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
                   | tar -xz -C /usr/local/bin trivy
               fi
+              # Renovate, at container start rather than baked in. The built image (images/forgejo-runner/, which
+              # carries it properly) fails its build on this node -- buildah's vfs driver and a large npm tree --
+              # so the weekly sweep would otherwise have no binary to run. This is the same shape as trivy above:
+              # pinned, guarded, and installed only when absent. Move it into the image once that build is green.
+              if [ ! -x /usr/local/bin/renovate ]; then
+                npm install -g --no-audit --no-fund --omit=optional "renovate@${RENOVATE_VERSION}" >/dev/null 2>&1 \
+                  || echo "renovate install failed; the weekly sweep will not run" >&2
+              fi
               # Stale scratch, swept at start. A job that is cancelled or killed leaves its work directories behind
               # (`checks-*` from the checks image extraction, `ci-*` from the other workflows, `guards-go-*` from
               # the guards build, `es-*` from every buildah invocation), and nothing else ever removes them - the
@@ -212,6 +220,8 @@ spec:
           env:
             - name: TRIVY_VERSION
               value: "0.76.2"
+            - name: RENOVATE_VERSION
+              value: "45.4.0"
 
           resources:
             requests: { cpu: 100m, memory: 128Mi }
