@@ -177,6 +177,9 @@ spec:
               # comment eight lines up is about this exact failure on 2026-10-25, and it happened again on
               # 2026-11-13 with the switch dashboard.
               - configMap: { name: grafana-dashboard-switch }
+              # Third occurrence of the silent gap above (network 2026-10-25, switch 2026-11-13,
+              # alerts 2026-11-29): the ConfigMap rendered and CI passed, but Grafana never saw it.
+              - configMap: { name: grafana-dashboard-alerts }
         - name: dashboard-provider
           configMap:
             name: grafana-dashboard-provider
