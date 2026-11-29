@@ -77,9 +77,6 @@
       "CVE-2026-96760",
       "GHSA-6q48-6c7w-9gw2"
     ],
-    "ghcr.io/recyclarr/recyclarr:7.4.0": [
-      "CVE-2026-31789"
-    ],
     "grafana/grafana:10.4.0": [
       "CVE-2024-24790",
       "CVE-2024-8986",
