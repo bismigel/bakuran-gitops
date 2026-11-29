@@ -312,7 +312,10 @@ data:
               - https://status.bismigel.dev/healthz
               - https://ciceley.cc/
               # /healthz (liveness, never checks dependencies): reachability of the app through the edge.
-              - https://easyshortlist.ciceley.cc/healthz
+              # 2026-11-29: the product moved to shortlist.jiffley.com (T114/T134). The old host's root is
+              # 404; its /healthz still answered 200 through a legacy route, so the old probe was green
+              # while measuring a host that could vanish any time. Probe the canonical one.
+              - https://shortlist.jiffley.com/healthz
               - https://jellyfin.bismigel.dev/
               - https://immich.bismigel.dev/api/server/ping
               - https://karakeep.bismigel.dev/

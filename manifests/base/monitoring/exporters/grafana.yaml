@@ -180,6 +180,7 @@ spec:
               # Third occurrence of the silent gap above (network 2026-10-25, switch 2026-11-13,
               # alerts 2026-11-29): the ConfigMap rendered and CI passed, but Grafana never saw it.
               - configMap: { name: grafana-dashboard-alerts }
+              - configMap: { name: grafana-dashboard-shortlist }
         - name: dashboard-provider
           configMap:
             name: grafana-dashboard-provider

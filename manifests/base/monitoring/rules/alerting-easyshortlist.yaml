@@ -1,8 +1,9 @@
 # EasyShortlist (shortlist) alert and recording rules, copied from the app repository's deploy/observability/
 # (rules/easyshortlist-slo.yml and slo/). The app repo is the source; this copy differs on purpose in two ways:
 #   - EasyShortlistAvailabilityBurnRate is left out: it reads ingress-nginx request metrics, which this estate does
-#     not scrape. Availability is covered by the public probe of https://easyshortlist.ciceley.cc/healthz
-#     (vm-scrape.yaml) through PublicProbeDown and the PublicSLO* rules, like every other public app.
+#     not scrape. Availability is covered by the public probe of https://shortlist.jiffley.com/healthz
+#     (vm-scrape.yaml; the product moved from easyshortlist.ciceley.cc on 2026-11-28) through PublicProbeDown
+#     and the PublicSLO* rules, like every other public app.
 #   - runbook_url points at the estate runbook (page 28) instead of the repo's placeholder host.
 # The app's counters are labelled CounterVecs: a series appears only after the first increment, so a rule over
 # leak blocks, failures or disagreements is silent (not broken) until then.
