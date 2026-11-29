@@ -1,0 +1,85 @@
+# The weekly dependency sweep.
+#
+# WHY THIS EXISTS
+#
+# `renovate.json` has been in this repository and in bakuran-infra since before the Forgejo
+# migration, and nothing ran it: no deployment, no CronJob, no Mend app. It read as configured
+# and was inert, and the 2026-11-29 version audit found the estate 64 VictoriaMetrics releases,
+# 3 Grafana majors and 42 stale digests behind -- drift that a running Renovate would have
+# surfaced as pull requests instead of a one-off inventory.
+#
+# WHY A JOB AND NOT A CONTAINER IMAGE
+#
+# The in-cluster runner is host-mode: a job runs inside the runner's own container, so
+# `container:` does nothing and there is no docker to pull one. The binary is therefore baked
+# into `images/forgejo-runner/Dockerfile` (RENOVATE_VERSION, pinned in a pull request like
+# trivy) -- the same shape the checks image and the runner toolset already use.
+#
+# WHY A SCHEDULE AND NOT A PR GATE
+#
+# A check reads a pull request. This writes branches, and a job that pushes from inside CI is a
+# different argument: it must not be able to open a pull request against its own change. It runs
+# on a schedule and on demand, never on `pull_request`.
+#
+# THE ONE THING IT NEEDS FROM A HUMAN
+#
+# `secrets.RENOVATE_TOKEN` -- a Forgejo token for a dedicated account, scoped to the two
+# repositories below, with repository read+write and issue write. It is NOT the runner's token
+# and NOT hermes': Renovate authors the pull requests, so the account that opens them must be
+# the one a reviewer can recognise and the agent loop can key on. Until the secret exists this
+# workflow fails at the run step with a named error rather than doing anything partial.
+name: renovate
+
+on:
+  # Mondays, 09:00 UTC = 04:00/05:00 America/Toronto, ahead of the 06:00 window renovate.json
+  # declares. The two agree on purpose: the cron decides whether the job starts, the config
+  # decides whether a branch is created.
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch: {}
+
+concurrency:
+  # One sweep at a time. A second Renovate against the same repositories would race on the same
+  # branches; `cancel-in-progress: false` because stopping a sweep halfway leaves branches behind
+  # that the next run would then have to adopt.
+  group: renovate
+  cancel-in-progress: false
+
+jobs:
+  renovate:
+    permissions:
+      contents: read
+    runs-on: in-cluster
+    timeout-minutes: 30
+    steps:
+      - name: the tool is the image's, and says which version
+        run: renovate --version
+
+      - name: sweep
+        env:
+          LOG_LEVEL: info
+          RENOVATE_PLATFORM: forgejo
+          # The in-cluster Service over the tunnel: the runner reaches this without Cloudflare,
+          # and a sweep that needs the public edge is a sweep that stops when the edge does.
+          RENOVATE_ENDPOINT: http://forgejo:3000
+          # Named repositories rather than autodiscovery: the token has access to exactly these,
+          # and a typo here is a sweep that silently covers nothing.
+          RENOVATE_REPOSITORIES: bismigel/bakuran-gitops,bismigel/bakuran-infra
+          # A stable author, so the PRs are attributable and the review loop can find them.
+          RENOVATE_GIT_AUTHOR: "Renovate Bot <renovate@bismigel.dev>"
+          # Digests are the pinning policy (ADR 0007); renovate.json turns pinDigests on, and this
+          # keeps it on even if a repository's config loses the line.
+          RENOVATE_PIN_DIGESTS: "true"
+          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+        run: |
+          set -eu
+          # Fail with a sentence instead of an API 401 three repositories deep.
+          if [ -z "${RENOVATE_TOKEN:-}" ]; then
+            echo "RENOVATE_TOKEN is not set for this repository." >&2
+            echo "Create a Forgejo token for the renovate account (repo read+write, issue write)" >&2
+            echo "and store it as the RENOVATE_TOKEN Actions secret. See the PR that added this file." >&2
+            exit 1
+          fi
+          # Buffered, because a step whose output is piped has died with exit 141 (SIGPIPE) in this
+          # estate before; renovate writes a lot and dies loudly if its reader goes away.
+          renovate 2>&1 | tee /tmp/renovate.log
