@@ -85,6 +85,9 @@ spec:
     - {server: https://kubernetes.default.svc, namespace: observability}
     # the log collector's own namespace: it needs hostPath, which `observability` (baseline) forbids
     - {server: https://kubernetes.default.svc, namespace: observability-logs}
+    # reloader: rolls consumers when a Secret changes (2026-11-29 SMTP rotation stranded a Kratos pod). Own namespace
+    # so its ClusterRole/ClusterRoleBinding are attributable and removing it touches nothing else.
+    - {server: https://kubernetes.default.svc, namespace: reloader}
     # the read-only investigator: its own namespace so removing it touches nothing else
     - {server: https://kubernetes.default.svc, namespace: ops-advisor}
     - {server: https://kubernetes.default.svc, namespace: kagent}
@@ -113,6 +116,10 @@ spec:
   # rather than assumed.
   clusterResourceWhitelist:
     - {group: '', kind: 'Namespace'}
+    # reloader needs a cluster-scoped ClusterRole/ClusterRoleBinding to watch Secrets in one namespace and patch the
+    # Deployments that name them. Named here rather than opened up: this project's cluster-scope policy is a list.
+    - {group: 'rbac.authorization.k8s.io', kind: 'ClusterRole'}
+    - {group: 'rbac.authorization.k8s.io', kind: 'ClusterRoleBinding'}
     # the cluster-level action guardrail (manifests/base/guardrails)
     - {group: 'admissionregistration.k8s.io', kind: 'ValidatingAdmissionPolicy'}
     - {group: 'admissionregistration.k8s.io', kind: 'ValidatingAdmissionPolicyBinding'}
