@@ -1,0 +1,14 @@
+# reloader: rolls consumers when a Secret or ConfigMap they read changes. See reloader.yaml for why.
+#
+# The image is digest-pinned here (policy/deployment.rego forbids floating tags outside `:latest` too, and a rollback
+# must mean something). Renovate bumps it like every other image in the estate.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: reloader
+resources:
+  - namespace.yaml
+  - reloader.yaml
+images:
+  - name: ghcr.io/stakater/reloader
+    newTag: "v1.2.1"
+    digest: "sha256:e989909133e9fa2b0e69d814b7d1f313696b626a54e3e9b53626f3d968cf15c8"
