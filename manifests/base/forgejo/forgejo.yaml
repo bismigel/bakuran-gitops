@@ -64,21 +64,21 @@ metadata:
   labels:
     app.kubernetes.io/name: forgejo
 spec:
-  # ONE replica for the length of the 11.0.16 → 17.0.2 upgrade, two again straight after.
+  # Two replicas, and every blocker to that was cleared separately: the database is Postgres with
+  # sessions in it (2026-11-05), and `/data` is ReadWriteMany so a second pod on a second node can
+  # mount it (Longhorn RWX mounted only after the FHS mount helpers landed on the nodes — see
+  # modules/base.nix in bakuran-infra).
   #
-  # Forgejo migrates its schema at startup and is not HA-ready — upstream's own words: "when Forgejo
-  # is run in HA with multiple deployments sharing the same database and storage, race conditions and
-  # duplicate executions are likely to happen". Under `Recreate` the old ReplicaSet is fully gone
-  # before the new one starts, so at two replicas *two* 17.0.2 processes would race through six major
-  # versions of migrations on one database at the same instant. One replica makes the migrator
-  # singular. The cost is known and temporary: `minAvailable: 1` over one pod pins ALLOWED DISRUPTIONS
-  # to 0, so no node drain until the follow-up commit puts the second replica back.
-  #
-  # Two replicas is the normal state, and every blocker to it was cleared separately: the database is
-  # Postgres with sessions in it (2026-11-05), and `/data` is ReadWriteMany so a second pod on a
-  # second node can mount it (Longhorn RWX mounted only after the FHS mount helpers landed on the
-  # nodes — see modules/base.nix in bakuran-infra).
-  replicas: 1
+  # This drops to ONE for the length of a major upgrade, and comes straight back afterwards — as it
+  # did for 11.0.16 → 17.0.2 on 2026-11-29. Forgejo migrates its schema at startup and is not HA-ready;
+  # upstream's own words: "when Forgejo is run in HA with multiple deployments sharing the same
+  # database and storage, race conditions and duplicate executions are likely to happen". Under
+  # `Recreate` the old ReplicaSet is fully gone before the new one starts, so at two replicas *two*
+  # 17.0.2 processes would have raced through six major versions of migrations on one database at the
+  # same instant. One replica made the migrator singular. The cost is known and temporary:
+  # `minAvailable: 1` over one pod pins ALLOWED DISRUPTIONS to 0, so no node drain during the window
+  # — measured at 40 s from Terminating to Ready, migrations included. Do the same for the next major.
+  replicas: 2
   # Recreate, not RollingUpdate — and for an upgrade that is what makes this safe rather than merely
   # fast. A rolling update would run 11.0.16 and 17.0.2 against the same Postgres at the same moment;
   # the older binary refuses to start once the newer one has migrated ("you cannot use the newer
