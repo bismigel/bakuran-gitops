@@ -58,7 +58,7 @@ RUN apk add --no-cache \
  && curl -sfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
       | tar -xz -C /usr/local/bin trivy \
  && trivy --version \
- && npm install -g "renovate@${RENOVATE_VERSION}" \
+ && npm install -g --no-audit --no-fund --omit=optional "renovate@${RENOVATE_VERSION}" \
  && renovate --version \
  && rm -rf /var/cache/apk/* /root/.npm
 
