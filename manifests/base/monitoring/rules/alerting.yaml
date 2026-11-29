@@ -361,12 +361,20 @@ data:
             annotations:
               summary: "ArgoCD {{ $labels.deployment }}{{ $labels.statefulset }} has no ready replica"
               runbook_url: "https://runbook.bismigel.dev/runbook/25-kubernetes-workloads-and-argocd/#argocdcomponentdown"
+          # Health is not the whole story: an app whose COMPARISON fails reports health_status=Healthy with
+          # sync_status=Unknown, so on 2026-11-29 private-api sat like that for two days (its GitHub deploy key had
+          # been removed; ArgoCD kept serving the last applied state and this rule stayed silent — measured, the
+          # expression below returned 1 while the health-only arm returned nothing). An app ArgoCD cannot read is an
+          # app that will not self-heal, so it belongs in the same alert.
           - alert: ArgoCDAppUnhealthy
-            expr: argocd_app_info{health_status=~"Degraded|Missing|Unknown"} == 1
+            expr: |
+              argocd_app_info{health_status=~"Degraded|Missing|Unknown"} == 1
+              or argocd_app_info{sync_status="Unknown"} == 1
             for: 15m
             labels: { severity: warning }
             annotations:
-              summary: "ArgoCD {{ $labels.name }} health={{ $labels.health_status }}"
+              summary: "ArgoCD {{ $labels.name }} health={{ $labels.health_status }} sync={{ $labels.sync_status }}"
+              description: "sync=Unknown means the comparison failed (a credential, a repo that moved, an invalid manifest): the app keeps whatever it applied last and nothing self-heals. Read .status.conditions on the Application for the reason."
               runbook_url: "https://runbook.bismigel.dev/runbook/25-kubernetes-workloads-and-argocd/#argocdappunhealthy"
       - name: workloads
         rules:
