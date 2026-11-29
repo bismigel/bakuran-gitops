@@ -28,6 +28,8 @@
 # and NOT hermes': Renovate authors the pull requests, so the account that opens them must be
 # the one a reviewer can recognise and the agent loop can key on. Until the secret exists this
 # workflow fails at the run step with a named error rather than doing anything partial.
+# It also reuses `ZOT_SCANNER_USER` / `ZOT_SCANNER_PASS` -- the same read-only zot credentials
+# the scan job uses -- for registry lookups; nothing new to create.
 name: renovate
 
 on:
@@ -76,6 +78,9 @@ jobs:
           # keeps it on even if a repository's config loses the line.
           RENOVATE_PIN_DIGESTS: "true"
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          # The zot pull credentials the scan job already uses (read-only `scanner` htpasswd user).
+          ZOT_USER: ${{ secrets.ZOT_SCANNER_USER }}
+          ZOT_PASS: ${{ secrets.ZOT_SCANNER_PASS }}
         run: |
           set -eu
           # Fail with a sentence instead of an API 401 three repositories deep.
@@ -85,6 +90,79 @@ jobs:
             echo "and store it as the RENOVATE_TOKEN Actions secret. See the PR that added this file." >&2
             exit 1
           fi
+          # Global config, written here because it is a fact about THIS runner, not about either
+          # repository (the same reason RENOVATE_ENDPOINT lives above and not in renovate.json):
+          #
+          # registryAliases -- `registry.bismigel.dev` is not a DNS name. It exists only in
+          #   containerd's hosts.toml on the nodes (bakuran-infra modules/k3s.nix), which maps it
+          #   to the zot Service over plain HTTP. From any pod it is NXDOMAIN (measured 2026-11-29
+          #   in this runner: 27 lookup errors, `getaddrinfo ENOTFOUND`). The alias points lookups
+          #   at the same Service scan.yml uses; manifests keep the public name, only the digest
+          #   changes.
+          # hostRules -- zot is HTTP-only and answers 401 without credentials, so the lookup needs
+          #   `insecureRegistry` and the scanner user. matchHost is the ALIAS as a bare hostname:
+          #   registryAliases is applied at extraction, before hostRules match, and a URL-form
+          #   matchHost only matches the same scheme -- with insecureRegistry the request is
+          #   http://, so an https:// form matches for auth but misses the internal-host check
+          #   (measured: the WARN survived allowInternal on the https:// form). allowInternal
+          #   because the alias is a cluster Service; a future renovate major blocks it by default.
+          # packageRules -- ArgoCD git refs (`targetRevision: main`) are branch-tracking by design:
+          #   pinning them to a digest would stop every app following its repo, and the estate's
+          #   pinned artifact is the image digest (ADR 0007), not the git ref. Three of those repos
+          #   are also private on GitHub, which this runner has no credentials for (measured:
+          #   `could not read Username`, and `ssh: not found` for the ssh:// one).
+          #   ops-run is the runbooks image, referenced digest-only with no tag in any manifest.
+          #   Renovate resolves a tagless ref against `latest`, which zot does not have -- and
+          #   zot's on-demand sync then asks docker.io for library/ops-run:latest, fails, and
+          #   answers 503, which aborts the whole repository (measured 2026-11-29 20:26Z in the
+          #   registry log). There is no tag to follow: the runbooks pipeline owns this digest.
+          #
+          # python3 builds the JSON so a password with a quote in it cannot break the file.
+          python3 - <<'PY'
+          import json, os
+          cfg = {
+              "registryAliases": {"registry.bismigel.dev": "registry.forgejo.svc:5000"},
+              "hostRules": [{
+                  "matchHost": "registry.forgejo.svc",
+                  "hostType": "docker",
+                  "insecureRegistry": True,
+                  "allowInternal": True,
+                  # A zot sync 503 on one missing tag must not abort the other 400 lookups.
+                  "abortIgnoreStatusCodes": [503],
+                  "username": os.environ["ZOT_USER"],
+                  "password": os.environ["ZOT_PASS"],
+              }],
+              "packageRules": [{
+                  "matchManagers": ["argocd"],
+                  "matchDatasources": ["git-tags"],
+                  "enabled": False,
+                  "description": "ArgoCD git refs follow branches by design; the image digest is the pinned artifact (ADR 0007).",
+              }, {
+                  "matchDatasources": ["docker"],
+                  "matchPackageNames": ["/\\/ops-run$/"],
+                  "enabled": False,
+                  "description": "Digest-only estate image, no tag to follow; zot 503s on the latest lookup (on-demand sync asks docker.io).",
+              }],
+          }
+          with open("/tmp/renovate-global.json", "w") as f:
+              json.dump(cfg, f)
+          os.chmod("/tmp/renovate-global.json", 0o600)
+          PY
+          # Fingerprint in the log: proof of WHICH config ran (a dispatch can lag a push).
+          sha256sum /tmp/renovate-global.json
+          # Positive guard: zot reachable and the scanner authenticates, or fail with a sentence.
+          # Without this a stale password is a sweep that silently sees no registry images.
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -u "$ZOT_USER:$ZOT_PASS" \
+            http://registry.forgejo.svc:5000/v2/)
+          if [ "$code" != 200 ]; then
+            echo "zot auth preflight got HTTP $code (want 200): check ZOT_SCANNER_USER/PASS and the registry Service." >&2
+            exit 1
+          fi
+          echo "zot auth preflight: 200"
+          # The file holds the scanner password: it goes when the step does, run or fail.
+          trap 'rm -f /tmp/renovate-global.json' EXIT
           # Buffered, because a step whose output is piped has died with exit 141 (SIGPIPE) in this
-          # estate before; renovate writes a lot and dies loudly if its reader goes away.
-          renovate 2>&1 | tee /tmp/renovate.log
+          # estate before; renovate writes a lot and dies loudly if its reader goes away. pipefail
+          # so renovate's exit code, not tee's, is the step's result.
+          set -o pipefail
+          RENOVATE_CONFIG_FILE=/tmp/renovate-global.json renovate 2>&1 | tee /tmp/renovate.log
