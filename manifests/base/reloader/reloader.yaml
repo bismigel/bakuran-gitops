@@ -104,12 +104,16 @@ spec:
             - --sync-after-restart=true     # a reloader restart re-syncs, so a roll missed while it was down still happens
           ports:
             - {name: http, containerPort: 9090}
+          # v1.2.1 serves its health endpoint at /live, not /healthz: probing /healthz answers 404, the kubelet kills a
+          # working process, and the crash loop looks exactly like a broken binary (measured 2026-11-29 — 17 readiness and
+          # 11 liveness 404s on one pod while the log showed it watching the easyshortlist namespace). /live answers
+          # "alive"; /metrics also answers 200 but a metrics handler is the wrong thing to make liveness depend on.
           livenessProbe:
-            httpGet: {path: /healthz, port: 9090}
+            httpGet: {path: /live, port: 9090}
             initialDelaySeconds: 20
             periodSeconds: 30
           readinessProbe:
-            httpGet: {path: /healthz, port: 9090}
+            httpGet: {path: /live, port: 9090}
             initialDelaySeconds: 10
             periodSeconds: 15
           resources:
