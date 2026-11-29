@@ -8,7 +8,5 @@ namespace: reloader
 resources:
   - namespace.yaml
   - reloader.yaml
-images:
-  - name: ghcr.io/stakater/reloader
-    newTag: "v1.2.1"
-    digest: "sha256:e989909133e9fa2b0e69d814b7d1f313696b626a54e3e9b53626f3d968cf15c8"
+# No `images:` entry: the digest is written in reloader.yaml, because check-image-digests reads the base manifests
+# and a tag rewritten only by a kustomize transformer still looks unpinned to it.
