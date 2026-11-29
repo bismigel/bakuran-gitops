@@ -254,7 +254,14 @@ data:
       - name: argocd-redis
         rules:
           - alert: ArgoCDRedisHAEndpointsLow
-            expr: kube_endpoint_address_available{namespace="argocd",endpoint=~"argocd-redis-ha(-haproxy)?"} < 3
+            # kube-state-metrics v2.14 removed `kube_endpoint_address_available` (deprecated since 2022);
+            # `kube_endpoint_address{ready=...}` is its replacement. Counting by (namespace, endpoint)
+            # makes the arithmetic identical: 3 ready addresses == 3 available. The `or count(...) * 0`
+            # branch keeps a zero-address Endpoints object firing this rule instead of silently
+            # returning no series -- an expression that stops matching is an alert that stops existing.
+            expr: |
+              (count by (namespace, endpoint) (kube_endpoint_address{namespace="argocd", endpoint=~"argocd-redis-ha(-haproxy)?", ready="true"})
+                or count by (namespace, endpoint) (kube_endpoint_address{namespace="argocd", endpoint=~"argocd-redis-ha(-haproxy)?"}) * 0) < 3
             for: 5m
             labels:
               severity: warning
