@@ -5,9 +5,6 @@
     "alpine/socat:1.8.0.0": [
       "CVE-2026-31789"
     ],
-    "codeberg.org/forgejo/forgejo": [
-      "CVE-2026-123158"
-    ],
     "curlimages/curl:8.11.1": [
       "CVE-2026-111497",
       "CVE-2026-31789"
