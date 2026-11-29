@@ -1,6 +1,6 @@
 {
   "_comment": "CRITICAL findings that predate the scan having a working trigger (2026-11-15). Each image lists the CVEs known at baseline time. A finding NOT in this list fails the build; an entry here for an image no longer deployed fails too, so the baseline cannot rot. Burn it down by bumping images and removing entries.",
-  "generated": "2026-11-21",
+  "generated": "2026-11-29",
   "images": {
     "alpine/socat:1.8.0.0": [
       "CVE-2026-31789"
@@ -176,17 +176,6 @@
       "CVE-2026-77411"
     ],
     "postgres:16-alpine": [
-      "CVE-2025-68121"
-    ],
-    "prom/alertmanager:v0.27.0": [
-      "CVE-2024-24790",
-      "CVE-2025-68121"
-    ],
-    "prom/node-exporter:v1.7.0": [
-      "CVE-2024-24790",
-      "CVE-2025-68121"
-    ],
-    "registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.13.0": [
       "CVE-2025-68121"
     ]
   }
