@@ -9,7 +9,7 @@
 id: mail-delivery-failing
 title: Mail is not leaving the instance - nobody can verify an address, reset a password or accept an invite
 severity: high
-blast_radius: application
+blast_radius: cluster
 reversible: true
 runbook: runbook/28-easyshortlist/
 runbook_repo: ln
