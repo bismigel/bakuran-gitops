@@ -1,0 +1,42 @@
+# Log-based alerts. `type: vlogs` at group level is what makes vmalert treat `expr` as LogsQL and talk to the
+# stats_query endpoints instead of instant query — without it the same rule fails to parse.
+#
+# Every alert here must have an action file in manifests/base/runbooks/actions/ (checks.yml enforces it), and its
+# runbook_url must resolve.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: log-rules
+  namespace: observability
+data:
+  log-alerts.yml: |
+    groups:
+      - name: mail-delivery
+        type: vlogs
+        interval: 1m
+        rules:
+          # 2026-11-29: Kratos spent days failing every verification and recovery email — "535 5.7.8 authentication
+          # failed", six attempts, message abandoned — and nothing said so. A rotated Secret reached the app pods but
+          # not the Kratos pod. `for: 15m` because one retry line is a blip; fifteen minutes of them is an outage.
+          - alert: MailDeliveryFailing
+            expr: '{k8s.namespace.name="easyshortlist"} "authentication failed" | stats by (k8s.pod.name) count() as hits | filter hits:>0'
+            for: 15m
+            labels:
+              severity: high
+              blast_radius: application
+            annotations:
+              summary: "{{ $labels.k8s_pod_name }} cannot authenticate to the mail server"
+              description: "SMTP authentication is failing, so verification, recovery and invite mail is not leaving the instance. Users see 'a code has been sent' and never receive it."
+              runbook_url: https://runbook.bismigel.dev/runbook/28-easyshortlist/
+
+          # The courier's own verdict, which is the authoritative one: six attempts, then abandoned.
+          - alert: MailAbandoned
+            expr: '{k8s.namespace.name="easyshortlist"} "Message was abandoned" | stats by (k8s.pod.name) count() as hits | filter hits:>0'
+            for: 5m
+            labels:
+              severity: high
+              blast_radius: application
+            annotations:
+              summary: "The mail courier has abandoned a message"
+              description: "Kratos gave up delivering an email after its retries. Someone is waiting for a code or an invite that will never arrive."
+              runbook_url: https://runbook.bismigel.dev/runbook/28-easyshortlist/

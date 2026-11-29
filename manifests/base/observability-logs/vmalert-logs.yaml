@@ -1,0 +1,82 @@
+# vmalert for logs: the same pager, a different store.
+#
+# Why a second vmalert instead of a second datasource flag: `-datasource.url` is one flag with one value, so one process
+# cannot evaluate PromQL against VictoriaMetrics and LogsQL against VictoriaLogs. This is a separate, small instance —
+# same replicas trick, same Alertmanager, same image — pointed at VictoriaLogs and told the rules are `type: vlogs`.
+#
+# Why it exists (2026-11-29): Kratos failed every verification and recovery email for days ("535 5.7.8 authentication
+# failed", message abandoned after six attempts) while the API kept answering "a code has been sent". The evidence was
+# in VictoriaLogs the whole time — nobody was watching. Metrics cannot see this: the failure is a log line, not a counter.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vmalert-logs
+  namespace: observability
+  labels: { app: vmalert-logs }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: vmalert-logs } }
+  template:
+    metadata:
+      labels: { app: vmalert-logs }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8880"
+        prometheus.io/path: /metrics
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        # Two identical replicas on one node is one replica.
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector: { matchLabels: { app: vmalert-logs } }
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: vmalert-logs
+          image: victoriametrics/vmalert:v1.157.0@sha256:c550cfc345a1f3e130a3c78b3f5a910122448c66b3008d9a29eaa0559e9a23dd
+          args:
+            - -rule=/etc/rules/*.yml
+            - -configCheckInterval=1m
+            # The store under evaluation: LogsQL, not PromQL.
+            - -datasource.url=http://victorialogs.observability.svc:9428
+            # `for:` state and ALERTS stay in VictoriaMetrics, the estate's state store, so a vmalert restart does not
+            # re-page everything and the history is queryable beside the metrics alerts.
+            - -remoteRead.url=http://victoriametrics.monitoring.svc:8428
+            - -remoteWrite.url=http://victoriametrics.monitoring.svc:8428
+            - -notifier.url=http://alertmanager-0.alertmanager-headless.monitoring.svc:9093
+            - -notifier.url=http://alertmanager-1.alertmanager-headless.monitoring.svc:9093
+            # Logs are spiky; 30s is enough and keeps a 26M-line store cheap to query.
+            - -evaluationInterval=30s
+            - -httpListenAddr=:8880
+            - -external.url=https://grafana.bismigel.dev
+          ports:
+            - { name: http, containerPort: 8880 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 20m, memory: 96Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: rules, mountPath: /etc/rules, readOnly: true }
+      volumes:
+        - name: rules
+          configMap: { name: log-rules }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vmalert-logs
+  namespace: observability
+spec:
+  type: ClusterIP
+  selector: { app: vmalert-logs }
+  ports:
+    - { name: http, port: 8880, targetPort: http }
