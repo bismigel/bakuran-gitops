@@ -133,17 +133,46 @@ spec:
           containers:
             - name: recyclarr
               image: ghcr.io/recyclarr/recyclarr:9.0.0@sha256:4973d11b18b5ef09fb226f4161eecb16434ff7e6b43c56d50fceb52fb22c66c7
-              # v9 split the program in two: the image's entrypoint runs
-              # `/entrypoint.sh recyclarr-server`, and an argument like `sync` is
-              # now *refused* by that script (it prints the upgrade notice and
-              # exits 1) rather than run as a CLI command. The fix is to name the
-              # CLI binary, which starts a temporary server from the same
-              # directory, syncs, and stops - the documented non-Docker path.
-              # Measured 2026-11-30: /app/recyclarr/recyclarr --version = v9.0.0,
-              # with /app/recyclarr/recyclarr-server beside it, which is the
-              # directory pairing the temporary server needs.
-              command: ["/app/recyclarr/recyclarr"]
-              args: ["sync", "--debug"]
+              # v9 split Recyclarr into a server and a CLI, and the image's
+              # entrypoint now runs the server: a container argument like `sync`
+              # is *refused* by `/entrypoint.sh` (it prints the upgrade notice and
+              # exits 1), and `--debug` no longer exists (`--log` replaced it).
+              #
+              # In a container the CLI does not spawn its own temporary server -
+              # it dials 127.0.0.1:7982 and dies with "Connection refused" - so the
+              # server is started here, polled until it logs that it is listening,
+              # used, and stopped. The server also refuses to start without an API
+              # key of 32+ characters; that key guards a loopback-only process that
+              # lives for the length of this pod, so it is generated per run rather
+              # than stored as a secret (64 hex chars from urandom, not base64:
+              # stripping padding can drop it under the 32 the server demands).
+              #
+              # The exit status is the sync's own, and `set -u` plus no pipeline
+              # means a failure to start is not swallowed by a successful `tail`.
+              # Measured 2026-11-30: ready after 5s, both instances
+              # "finished with status Succeeded; changes: none".
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -u
+                  export RECYCLARR_API_KEY="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+                  : > /config/server.log
+                  /app/recyclarr/recyclarr-server > /config/server.log 2>&1 &
+                  srv=$!
+                  ready=no
+                  i=0
+                  while [ $i -lt 40 ]; do
+                    if grep -qi "listening on" /config/server.log 2>/dev/null; then ready=yes; break; fi
+                    if ! kill -0 $srv 2>/dev/null; then break; fi
+                    i=$((i+1)); sleep 1
+                  done
+                  echo "server ready=$ready after ${i}s"
+                  status=1
+                  if [ "$ready" = yes ]; then /app/recyclarr/recyclarr sync --log; status=$?; fi
+                  kill $srv 2>/dev/null
+                  echo "--- server log tail:"
+                  tail -8 /config/server.log 2>/dev/null
+                  exit $status
               env:
                 - name: SONARR_API_KEY
                   valueFrom:
