@@ -133,6 +133,16 @@ spec:
           containers:
             - name: recyclarr
               image: ghcr.io/recyclarr/recyclarr:9.0.0@sha256:4973d11b18b5ef09fb226f4161eecb16434ff7e6b43c56d50fceb52fb22c66c7
+              # v9 split the program in two: the image's entrypoint runs
+              # `/entrypoint.sh recyclarr-server`, and an argument like `sync` is
+              # now *refused* by that script (it prints the upgrade notice and
+              # exits 1) rather than run as a CLI command. The fix is to name the
+              # CLI binary, which starts a temporary server from the same
+              # directory, syncs, and stops - the documented non-Docker path.
+              # Measured 2026-11-30: /app/recyclarr/recyclarr --version = v9.0.0,
+              # with /app/recyclarr/recyclarr-server beside it, which is the
+              # directory pairing the temporary server needs.
+              command: ["/app/recyclarr/recyclarr"]
               args: ["sync", "--debug"]
               env:
                 - name: SONARR_API_KEY
