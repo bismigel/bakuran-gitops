@@ -484,7 +484,7 @@ data:
       `:8989`, Radarr `:7878`, Prowlarr `:9696`, Bazarr `:6767`, qBittorrent `:8081`,
       SABnzbd `:8082`).
     - **NetworkPolicies** default to ingress-only deny in the app namespaces (`apps`,
-      `books`, `default`, `downloads`, `homepage`, `immich`, `karakeep`, `media`,
+      `books`, `default`, `downloads`, `homepage`, `immich`, `media`,
       `duwende`). Same-namespace and `ingress-nginx` are allowed; media to
       books/default/downloads, monitoring to default/immich, and duwende to media
       are explicit. Egress stays open. Jellyfin keeps a LAN-only `192.168.10.0/24:8096`
@@ -1333,7 +1333,8 @@ data:
     
     ### Phase 1: Network policy pilot in `karakeep`
     
-    Status: done (2026-10-18)
+    Status: done (2026-10-18); the namespace was removed 2026-11-30 with the app, so this section is
+    history, not a description of the cluster
     
     Add an ingress-only default-deny policy. Allow:
     

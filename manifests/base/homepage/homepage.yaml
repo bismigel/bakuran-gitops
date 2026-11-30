@@ -102,10 +102,6 @@ data:
             href: https://audiobookshelf.bismigel.dev
             description: Audiobooks + podcasts (/mnt/media/audiobooks)
             icon: audiobookshelf
-        - Karakeep:
-            href: https://karakeep.bismigel.dev
-            description: Bookmarks + AI tagging (local qwen)
-            icon: karakeep
     - Infrastructure:
         - Kubernetes API:
             href: https://192.168.10.82:6443
