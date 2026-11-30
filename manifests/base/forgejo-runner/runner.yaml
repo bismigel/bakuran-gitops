@@ -262,6 +262,14 @@ spec:
         # Bounded at 10 Gi for the same reason as `data`: buildah copies layers into this directory per build
         # with the vfs driver, and the leftovers (es-*) are the other half of the 11 GiB that filled .82's root
         # filesystem. 10 Gi is still ~16x the largest build measured here (610 MB).
+        #
+        # Raised to 20 Gi on 2026-11-30 so easyshortlist's build can run two images at once (max-parallel 2).
+        # vfs means each leg has a full private copy of every layer, so the peak is per-leg, not shared: one
+        # leg measured 610 MB, and two concurrent legs plus their base images fit well inside 10 Gi today -
+        # the headroom is for the case where a leg's store is left behind by a killed job and the next two
+        # legs start before it ages out. The limit stays enforced by the kubelet, so the failure mode is an
+        # evicted runner pod, not a filled node; that is deliberate, because .82's 98 GiB root was pushed to
+        # 78% by exactly these leftovers before.
         - name: build-scratch
           emptyDir:
-            sizeLimit: 10Gi
+            sizeLimit: 20Gi
