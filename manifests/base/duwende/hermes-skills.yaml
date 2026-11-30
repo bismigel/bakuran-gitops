@@ -98,7 +98,7 @@ data:
     version: 1.0.0
     metadata:
       hermes:
-        tags: [security, advisories, kavita, jellyfin, immich, karakeep]
+        tags: [security, advisories, kavita, jellyfin, immich]
     ---
 
     # Security advisories
@@ -114,7 +114,6 @@ data:
     - OSV: https://osv.dev
     - Jellyfin: https://github.com/jellyfin/jellyfin/security/advisories
     - Immich: https://github.com/immich-app/immich/security/advisories
-    - Karakeep: https://github.com/karakeep-app/karakeep/security/advisories
 
     ## Checks
 
@@ -122,7 +121,6 @@ data:
     gh api /repos/Kareadita/Kavita/security-advisories
     gh api /repos/jellyfin/jellyfin/security/advisories
     gh api /repos/immich-app/immich/security/advisories
-    gh api /repos/karakeep-app/karakeep/security/advisories
     ```
 
     Report only advisories that affect the running version. Include the affected

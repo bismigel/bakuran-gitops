@@ -318,7 +318,6 @@ data:
               - https://shortlist.jiffley.com/healthz
               - https://jellyfin.bismigel.dev/
               - https://immich.bismigel.dev/api/server/ping
-              - https://karakeep.bismigel.dev/
               - https://kavita.bismigel.dev/
         relabel_configs:
           - source_labels: [__address__]
