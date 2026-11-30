@@ -9,7 +9,7 @@ spec:
   source:
     repoURL: ghcr.io/kagent-dev/kagent/helm
     chart: kagent-crds
-    targetRevision: 1.0.1
+    targetRevision: 0.7.9
     helm:
       releaseName: kagent-crds
   destination:
