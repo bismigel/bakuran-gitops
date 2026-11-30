@@ -113,6 +113,15 @@ metadata:
   name: registry-config
   namespace: forgejo
 data:
+  # `compat: ["docker2s2"]` (added 2026-11-30): accept Docker schema-2 manifest LISTS, not only OCI ones.
+  # Without it the on-demand sync gives up on any image published in the older Docker format, and the
+  # failure is invisible from outside - the client sees MANIFEST_UNKNOWN, which reads as "that tag does
+  # not exist". Measured on grafana/tempo:3.1.1, whose manifest list is
+  # application/vnd.docker.distribution.manifest.list.v2+json: zot logged "docker media type requires
+  # http.compat docker2s2" and the CI image scan failed on a mirror miss rather than on the image.
+  #
+  # Everything here is JSON *inside* a YAML string, so it takes no comments: keeping the reasons out of
+  # the block is not style, it is the difference between a config zot can parse and one it cannot.
   config.json: |
     {
       "distSpecVersion": "1.1.0",
@@ -120,6 +129,7 @@ data:
       "http": {
         "address": "0.0.0.0",
         "port": "5000",
+        "compat": ["docker2s2"],
         "auth": { "htpasswd": { "path": "/auth/htpasswd" } }
       },
       "extensions": {
