@@ -56,7 +56,7 @@ spec:
       serviceAccountName: kubernetes-mcp
       containers:
         - name: kubernetes-mcp
-          image: ghcr.io/containers/kubernetes-mcp-server:latest@sha256:d76b448cd43e3c0271be641720f55f9836b9ddc816333c268dadb14c48fe62d4
+          image: ghcr.io/containers/kubernetes-mcp-server:latest@sha256:fc2051e58d6188e56d006d24bf863a4eaaa79e1d0627aaeeeae85ae3ed30ae6a
           imagePullPolicy: IfNotPresent
           args: ["--config", "/etc/kubernetes-mcp-server/config.toml"]
           ports:

@@ -325,7 +325,7 @@ spec:
               exec:
                 # Recreate the library symlink on every start; `ln -sfn` is idempotent.
                 command: ["/bin/sh", "-c", "ln -sfn /downloads/movies /movies"]
-          image: linuxserver/radarr:version-7.0.3.10918@sha256:044788f5508b7f67a3e0368cdd142c77c4d4cd5aec2efaba53e1a68b6b6231e7
+          image: linuxserver/radarr:version-7.0.3.10918@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 7878
