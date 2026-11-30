@@ -694,6 +694,20 @@ data:
     `.83` or to `/mnt/data/immich` is pre-that-date.
     Root SSH via the same key as the other hosts.
     
+    **Address and state, measured 2026-11-30:** `192.168.10.83`. It was `192.168.2.83` (the
+    staging VLAN) until it moved onto the main LAN; anything that still names
+    `192.168.2.83` — a check, a runbook line, a rehearsal command — now fails silently, and
+    that is the shape of a rule pointing at a precondition nobody re-tested
+    (`plan/backlog/staging-host-unavailable.md`).
+    
+    **Host up, cluster off.** Port 22 answers and `br-staging` is `10.10.50.1/24`, but the
+    three guests (`10.10.50.10/.11/.12`) are unreachable and no libvirt/qemu unit is
+    running, so there is no staging cluster and no `:6443`. Rehearsing a datapath change on
+    staging therefore needs those guests started first — and `.83` is not yet declaratively
+    reproducible either: `bakuran-infra` #88 declares the podman Grafana 13 container, but
+    `deploy-rs` fails at `setupSecrets` and rolls the host back, so the container runs by
+    hand (`/var/lib/grafana13`, `192.168.10.83:3000`) on a previous generation.
+    
     ## Storage (cluster)
     **Immich** lives on Longhorn volumes on `.80` (`library`, `postgres`), not on a host
     path. Media pool unchanged (see below).
