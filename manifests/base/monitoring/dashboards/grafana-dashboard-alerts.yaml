@@ -21,7 +21,7 @@ data:
       "timezone": "browser",
       "graphTooltip": 1,
       "schemaVersion": 39,
-      "version": 4,
+      "version": 5,
       "refresh": "30s",
       "time": {
         "from": "now-24h",
@@ -636,11 +636,16 @@ data:
                   "Time 1": true,
                   "group 1": true
                 },
+                "indexByName": {
+                  "Rule": 0,
+                  "Group": 1,
+                  "Firing": 2,
+                  "Pending": 3
+                },
                 "renameByName": {
                   "alertname": "Rule",
-                  "group": "Group",
-                  "Value #F": "Firing",
-                  "Value #P": "Pending"
+                  "Firing": "Firing",
+                  "Pending": "Pending"
                 }
               }
             }
@@ -653,6 +658,18 @@ data:
               }
             },
             "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "group"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Group"
+                  }
+                ]
+              },
               {
                 "matcher": {
                   "id": "byName",
@@ -763,7 +780,8 @@ data:
                 "uid": "prometheus"
               },
               "expr": "count(sum by (alertname) (rate(vmalert_alerting_rules_errors_total[10m])) > 0) or vector(0)",
-              "instant": true
+              "instant": true,
+              "legendFormat": "rules erroring"
             }
           ],
           "fieldConfig": {
@@ -796,7 +814,7 @@ data:
             },
             "colorMode": "background",
             "graphMode": "none",
-            "textMode": "value_and_name"
+            "textMode": "value"
           }
         },
         {
@@ -822,7 +840,8 @@ data:
                 "uid": "prometheus"
               },
               "expr": "sum(rate(vmalert_alerts_send_errors_total[10m])) > 0 or vector(0)",
-              "instant": true
+              "instant": true,
+              "legendFormat": "notify failures"
             }
           ],
           "fieldConfig": {
@@ -854,7 +873,7 @@ data:
             },
             "colorMode": "background",
             "graphMode": "none",
-            "textMode": "value_and_name"
+            "textMode": "value"
           }
         },
         {
