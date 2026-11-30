@@ -21,7 +21,7 @@ data:
       "timezone": "browser",
       "graphTooltip": 1,
       "schemaVersion": 39,
-      "version": 3,
+      "version": 4,
       "refresh": "30s",
       "time": {
         "from": "now-24h",
@@ -611,6 +611,16 @@ data:
             }
           ],
           "transformations": [
+            {
+              "id": "labelsToFields",
+              "options": {
+                "mode": "columns",
+                "keepLabels": [
+                  "alertname",
+                  "group"
+                ]
+              }
+            },
             {
               "id": "joinByField",
               "options": {
