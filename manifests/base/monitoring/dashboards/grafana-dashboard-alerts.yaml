@@ -21,7 +21,7 @@ data:
       "timezone": "browser",
       "graphTooltip": 1,
       "schemaVersion": 39,
-      "version": 1,
+      "version": 3,
       "refresh": "30s",
       "time": {
         "from": "now-24h",
@@ -569,6 +569,297 @@ data:
               "showMiniMap": false
             },
             "content": "**Data.** VictoriaMetrics stores `ALERTS` (one series per alert, `alertstate=firing|pending`); it does not store the alert annotations - the `summary`/`description` text lives in vmalert and Alertmanager, so this page names the alert and its labels rather than quoting prose.\n\n**Recovered** means *fired within 24h and no firing sample in the last 5 minutes*, which is the smallest window that is not fooled by an evaluation gap. It is a definition, not a log: an alert that fired and cleared twice in ten minutes appears once.\n\n**Where the prose is.** `vmalert /api/v1/alerts` and Alertmanager (`alertmanager:9093`) carry the annotations; the `broken` command on the workstation prints the firing set in plain text."
+          }
+        },
+        {
+          "id": 9,
+          "type": "table",
+          "title": "Every alert rule and its state",
+          "description": "Every alerting rule in vmalert and its current state, firing or not (61 rows measured 2026-11-30). Built from vmalert's own metrics, which carry alertname and group, so a rule that is silently inactive still appears - an empty table means the scrape is broken, not that the estate is quiet. The two log rules live in vmalert-logs and are not in these metrics.",
+          "gridPos": {
+            "x": 0,
+            "y": 26,
+            "w": 12,
+            "h": 12
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "F",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max by (alertname, group) (vmalert_alerts_firing)",
+              "instant": true,
+              "format": "table",
+              "legendFormat": "{{alertname}}"
+            },
+            {
+              "refId": "P",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max by (alertname, group) (vmalert_alerts_pending)",
+              "instant": true,
+              "format": "table",
+              "legendFormat": "{{alertname}}"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "joinByField",
+              "options": {
+                "byField": "alertname",
+                "mode": "outer"
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Time 1": true,
+                  "group 1": true
+                },
+                "renameByName": {
+                  "alertname": "Rule",
+                  "group": "Group",
+                  "Value #F": "Firing",
+                  "Value #P": "Pending"
+                }
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "filterable": true
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Firing"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background"
+                    }
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "color": "text",
+                            "index": 0,
+                            "text": "no"
+                          },
+                          "1": {
+                            "color": "red",
+                            "index": 1,
+                            "text": "FIRING"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Pending"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background"
+                    }
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "color": "text",
+                            "index": 0,
+                            "text": "no"
+                          },
+                          "1": {
+                            "color": "orange",
+                            "index": 1,
+                            "text": "pending"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "sortBy": [
+              {
+                "displayName": "Firing",
+                "desc": true
+              }
+            ],
+            "footer": {
+              "show": false,
+              "reducer": [
+                "sum"
+              ],
+              "fields": ""
+            }
+          }
+        },
+        {
+          "id": 10,
+          "type": "stat",
+          "title": "Rules erroring, 10m",
+          "description": "`vmalert_alerting_rules_errors_total` rising means the rule's query failed - a renamed metric, a bad LogsQL window, a datasource timeout. This is the panel that would have caught the mail rules evaluating against nothing: the rules looked healthy while the expression could never match.",
+          "gridPos": {
+            "x": 12,
+            "y": 26,
+            "w": 6,
+            "h": 6
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "count(sum by (alertname) (rate(vmalert_alerting_rules_errors_total[10m])) > 0) or vector(0)",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": []
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value_and_name"
+          }
+        },
+        {
+          "id": 11,
+          "type": "stat",
+          "title": "Notify failures, 10m",
+          "description": "vmalert could evaluate and fire but not deliver: Alertmanager unreachable, or the notifier rejected the payload. Separate from rule errors on purpose - the fix is on the routing side, not the expression.",
+          "gridPos": {
+            "x": 18,
+            "y": 26,
+            "w": 6,
+            "h": 6
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(vmalert_alerts_send_errors_total[10m])) > 0 or vector(0)",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value_and_name"
+          }
+        },
+        {
+          "id": 12,
+          "type": "text",
+          "title": "Where the rules live",
+          "gridPos": {
+            "x": 0,
+            "y": 38,
+            "w": 24,
+            "h": 4
+          },
+          "options": {
+            "mode": "markdown",
+            "content": "**Rules are evaluated by vmalert, not by Grafana.** Grafana's own *Alert rules* page will always be empty here: it lists Grafana-managed rules, and moving these would take them out of GitOps and still leave the log rules behind (VictoriaLogs has no alerting backend).\n\n- Rule definitions: `bakuran-gitops/manifests/base/monitoring/rules/*.yaml` (61 alerting + 18 recording in `vmalert`; 2 log rules in `vmalert-logs`)\n- Routing, groups and Telegram: `alertmanager-config` ConfigMap\n- Silences: **Alerting -> Silences**, choose `Alertmanager` in the picker\n- Rule expressions and last error, raw: `kubectl -n monitoring port-forward svc/vmalert 8880:8880` then `/api/v1/rules`"
           }
         }
       ]
