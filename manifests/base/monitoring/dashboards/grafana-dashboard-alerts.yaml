@@ -21,7 +21,7 @@ data:
       "timezone": "browser",
       "graphTooltip": 1,
       "schemaVersion": 39,
-      "version": 5,
+      "version": 6,
       "refresh": "30s",
       "time": {
         "from": "now-24h",
@@ -637,15 +637,10 @@ data:
                   "group 1": true
                 },
                 "indexByName": {
-                  "Rule": 0,
-                  "Group": 1,
-                  "Firing": 2,
-                  "Pending": 3
-                },
-                "renameByName": {
-                  "alertname": "Rule",
-                  "Firing": "Firing",
-                  "Pending": "Pending"
+                  "alertname": 0,
+                  "group": 1,
+                  "Value #F": 2,
+                  "Value #P": 3
                 }
               }
             }
@@ -661,12 +656,48 @@ data:
               {
                 "matcher": {
                   "id": "byName",
+                  "options": "alertname"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Rule"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
                   "options": "group"
                 },
                 "properties": [
                   {
                     "id": "displayName",
                     "value": "Group"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Value #F"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Firing"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Value #P"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Pending"
                   }
                 ]
               },
