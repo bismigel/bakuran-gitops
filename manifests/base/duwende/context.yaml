@@ -1538,6 +1538,20 @@ data:
     
     ## Active
     
+    0. **The orchestra test fixtures can write into the real worktrees directory** (2026-11-30). A
+       commit literally named `x`, which deletes the whole repository, appeared 1–2 commits above
+       `forgejo/main` on two *real* branches in `~/projects/homelab-context-worktrees/` — mine and
+       another agent's — and stray fixture files (`.dir-locals.el`, `notes.md`, `CREDENTIALS.md`
+       staged then deleted) showed up in those worktrees. The same hour, `core.bare=true` was set on
+       `~/projects/homelab-context` twice (01:25, 01:26), which makes every `git` command and every
+       `nix` evaluation fail with "this operation must be run against a work tree" / "cannot status
+       . . . bare repositories"; both were restored by hand. Nothing was lost — both `x` commits were
+       local and unpushed — but a fixture that commits `-m x` after deleting the tree is one `git
+       push` away from being catastrophic, and eight `tests/fixtures/loop-harness_progress.py`
+       processes were found running, the oldest for ~5 days. Until this is fixed upstream: **do not
+       create agent worktrees under `~/projects/homelab-context-worktrees/`**, and if `git` or `nix`
+       suddenly reports a bare repository, check `git config core.bare` before believing it.
+    
     1. ~~**Origin not yet tunnel-only.**~~ **FIXED (2026-10-14):** k3s now binds
        **NodePorts to loopback only** (`--kube-proxy-arg nodeport-addresses=127.0.0.1/32`)
        on all nodes, so only the local cloudflared connector (`127.0.0.1:32080`) can
