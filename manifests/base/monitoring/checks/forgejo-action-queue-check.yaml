@@ -14,6 +14,24 @@
 # The window is 15 minutes: the longest legitimate queue wait measured on this runner
 # pool is 649 s (2026-11-17, and that measurement is why capacity is 2 per runner).
 # Cancelled runs are excluded because Forgejo can leave their jobs in status 5.
+---
+# Secrets do not cross namespaces, and the check lives here because JobPodsFailing is
+# wired in this namespace's rules. Same source as forgejo/forgejo-db (Bitwarden key
+# forgejo-db-password, via the ClusterSecretStore) - one credential, two consumers,
+# rather than a copy that can drift.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-watch-db
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: bitwarden }
+  target: { name: forgejo-watch-db, template: { data: { password: "{{ .password }}" } } }
+  data:
+    - secretKey: password
+      remoteRef: { key: forgejo-db-password }
+---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -77,10 +95,12 @@ spec:
                 - { name: PGDATABASE, value: forgejo }
                 - { name: PGTZ, value: UTC }
                 - { name: HOME, value: /tmp }
-                - name: PGUSER
-                  valueFrom: { secretKeyRef: { name: forgejo-db, key: username } }
+                - { name: PGUSER, value: forgejo }
+                # Not the forgejo namespace's secret: a Secret is namespaced, and this pod
+                # runs in monitoring. Measured the hard way - CreateContainerConfigError,
+                # secret "forgejo-db" not found.
                 - name: PGPASSWORD
-                  valueFrom: { secretKeyRef: { name: forgejo-db, key: password } }
+                  valueFrom: { secretKeyRef: { name: forgejo-watch-db, key: password } }
               resources:
                 requests: { cpu: 10m, memory: 32Mi }
                 limits: { memory: 128Mi }
