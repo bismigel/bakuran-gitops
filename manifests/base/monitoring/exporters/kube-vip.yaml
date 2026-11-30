@@ -78,7 +78,7 @@ spec:
         - operator: Exists
       containers:
         - name: kube-vip
-          image: ghcr.io/kube-vip/kube-vip:v0.8.7@sha256:32829cc6f8630eba4e1b5e4df5bcbc34c767e70703d26e64a0f7317951c7b517
+          image: ghcr.io/kube-vip/kube-vip:v1.3.2@sha256:50b25c001fe19628a932b42ec6f8ec31bb65a5e1811a723a57ceddbc5cd5aade
           imagePullPolicy: IfNotPresent
           # v0.8.x: the control-plane manager command. Without it the binary prints
           # its help and exits 0, which looks like a Completed pod, not a crash.
