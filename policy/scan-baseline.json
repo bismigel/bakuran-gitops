@@ -77,7 +77,7 @@
       "CVE-2026-96760",
       "GHSA-6q48-6c7w-9gw2"
     ],
-    "grafana/grafana:13.3.2": [
+    "grafana/grafana:10.4.0": [
       "CVE-2024-24790",
       "CVE-2024-8986",
       "CVE-2025-68121",
