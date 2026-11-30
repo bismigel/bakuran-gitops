@@ -1,0 +1,207 @@
+# Wake ArgoCD when Forgejo has a commit ArgoCD has not synced yet.
+#
+# The shape of the problem: work happens on Forgejo, GitHub is a push mirror, ArgoCD
+# reads GitHub (ADR 0021 §6). Nothing tells ArgoCD that a merge happened, so every
+# deploy waits for the reconciliation tick - `timeout.reconciliation=120s` plus 60s of
+# jitter, measured in argocd-cm, and there is no GitHub webhook on any repo.
+#
+# A GitHub webhook would close that gap, at the price of an Access bypass on
+# `/api/webhook*` so a public CI system's POST can reach a pod in the adjacent
+# namespace - for a merge that started inside this cluster. It also needs the shared
+# HMAC secret in the webhook receiver. This does it without either: it runs in the
+# cluster and reads the branch head from Forgejo directly.
+#
+# Why Forgejo and not GitHub for the head: three of the repos ArgoCD reads
+# (easyshortlist, bismigel-site, private-api) are private on GitHub, so an anonymous
+# `git ls-remote` cannot see them - and easyshortlist is the repo this exists for. The
+# Forgejo API is in-cluster, already authenticated for the mirror check, and it is the
+# side that knows first. The mirror is a separate concern and already has its own
+# paging check (`forgejo-mirror-check`, which compares heads across all 47 repos).
+#
+# So: Forgejo head != ArgoCD's synced revision -> patch `argocd.argoproj.io/refresh`
+# to `normal`, the same annotation a human would set. `normal`, not `hard`: hard
+# discards the manifest cache for a revision, which is for when the same commit's
+# manifests changed. A new commit does not need it.
+#
+# Refreshing early, while the mirror is still catching up, is harmless and deliberate:
+# ArgoCD re-reads GitHub and finds the old revision, then syncs as soon as the mirror
+# lands. To keep that from becoming a patch every 30s, the last head woken per app is
+# remembered in /tmp and a repeat needs a new head.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mirror-watcher
+  namespace: monitoring
+---
+# The Application objects live in `argocd`, so the grant does too. Three verbs on one
+# kind: list to discover which Applications read a repo (RBAC cannot restrict list by
+# name), get for the synced revision, patch for the annotation. No delete, no sync, no
+# other kind - this identity cannot change what is deployed, only when ArgoCD looks.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mirror-watcher
+  namespace: argocd
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "list", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mirror-watcher
+  namespace: argocd
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mirror-watcher
+subjects:
+  - kind: ServiceAccount
+    name: mirror-watcher
+    namespace: monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mirror-watcher
+  namespace: monitoring
+data:
+  # One line per repo ArgoCD reads with a branch targetRevision. A tag or SHA pin must
+  # not be listed: waking it would never converge and would patch forever.
+  repos: |
+    bakuran-gitops
+    bakuran-infra
+    bismigel-site
+    easyshortlist
+    status-api
+    tools-site
+  watch.sh: |
+    #!/bin/sh
+    set -u
+    TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+    CA=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    FJ=http://forgejo.forgejo.svc.cluster.local:3000/api/v1/repos/bismigel
+    FJTOKEN=$(cat /etc/mirror-token/token)
+    API=https://kubernetes.default.svc
+    NS=argocd
+
+    # Forgejo returns {"name":"main","commit":{"id":"<sha>",...}}; the first id is the
+    # branch head. -f so a 401/404 is an empty string, not a stale value.
+    repo_head() {
+      curl -sf --max-time 10 -H "Authorization: token $FJTOKEN" "$FJ/$1/branches/main" \
+        | grep -aoE '"id":"[0-9a-f]{40}"' | head -1 | cut -d'"' -f4
+    }
+
+    list_apps() {
+      curl -sf --max-time 15 --cacert "$CA" -H "Authorization: Bearer $TOKEN" \
+        "$API/apis/argoproj.io/v1alpha1/namespaces/$NS/applications?limit=500"
+    }
+
+    wake() {
+      curl -sf --max-time 15 --cacert "$CA" -H "Authorization: Bearer $TOKEN" \
+        -H 'Content-Type: application/merge-patch+json' -X PATCH \
+        "$API/apis/argoproj.io/v1alpha1/namespaces/$NS/applications/$1" \
+        -d '{"metadata":{"annotations":{"argocd.argoproj.io/refresh":"normal"}}}'
+    }
+
+    echo "mirror-watcher starting; $(grep -c . /config/repos) repo(s) watched"
+    while true; do
+      APPS=$(list_apps)
+      if [ -z "$APPS" ]; then
+        echo "ERROR: cannot list Applications (token or RBAC); retrying in 60s"
+        sleep 60; continue
+      fi
+      while read -r repo; do
+        [ -z "$repo" ] && continue
+        head=$(repo_head "$repo")
+        if [ -z "$head" ]; then
+          echo "WARN $repo: branch head unreadable (token scope or missing repo)"
+          continue
+        fi
+        # One item per Application: ArgoCD returns compact JSON and `metadata` precedes
+        # `spec`, so the first "name" in an item is the Application name. The revision is
+        # the last "revision" in the item, because status.history (old revisions) sorts
+        # before status.sync in the serialised object.
+        printf '%s' "$APPS" | sed 's/{"apiVersion"/\n{"apiVersion"/g' \
+          | grep -F "\"repoURL\":\"https://github.com/bismigel/$repo.git\"" \
+          | while IFS= read -r item; do
+              app=$(printf '%s' "$item" | grep -aoE '"name":"[^"]+"' | head -1 | cut -d'"' -f4)
+              rev=$(printf '%s' "$item" | grep -aoE '"revision":"[0-9a-f]{40}"' | tail -1 | cut -d'"' -f4)
+              [ -z "$app" ] && continue
+              [ -z "$rev" ] && { echo "WARN $app: no synced revision; skipping"; continue; }
+              [ "$rev" = "$head" ] && continue
+              last=$(cat "/tmp/woken-$app" 2>/dev/null || true)
+              if [ "$last" = "$head" ]; then
+                continue
+              fi
+              echo "wake $app: forgejo=$(printf '%s' "$head" | cut -c1-8) argocd=$(printf '%s' "$rev" | cut -c1-8)"
+              if wake "$app"; then
+                printf '%s' "$head" > "/tmp/woken-$app"
+                echo "  refresh=normal set"
+              else
+                echo "  PATCH failed"
+              fi
+            done
+      done < /config/repos
+      sleep 30
+    done
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mirror-watcher
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: mirror-watcher
+spec:
+  replicas: 1
+  # Recreate, never two at once: two watchers would both patch, and the state file that
+  # suppresses repeat wakes lives on an emptyDir.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mirror-watcher
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mirror-watcher
+    spec:
+      serviceAccountName: mirror-watcher
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: watcher
+          image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+          command: ["/bin/sh", "/config/watch.sh"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 64Mi }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: mirror-token, mountPath: /etc/mirror-token, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: config
+          configMap:
+            name: mirror-watcher
+            defaultMode: 0555
+        # The same read-scoped Forgejo token the mirror check uses, created out of band
+        # like every other credential here. Reused rather than duplicated: one token,
+        # one place to rotate.
+        - name: mirror-token
+          secret:
+            secretName: forgejo-mirror-token
+        - name: tmp
+          emptyDir: {}

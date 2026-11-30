@@ -57,6 +57,7 @@ resources:
   - checks/immich-login-watch.yaml
   - checks/forgejo-mirror-check.yaml
   - checks/forgejo-action-queue-check.yaml
+  - checks/mirror-watcher.yaml
   - checks/ingress-host-check.yaml
   - exporters/jellyfin-bitrate.yaml
   - checks/jellyfin-login-watch.yaml
