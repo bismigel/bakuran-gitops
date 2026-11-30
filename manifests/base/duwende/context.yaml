@@ -1345,7 +1345,7 @@ data:
     
     Acceptance:
     
-    - `https://karakeep.bismigel.dev` still returns the app.
+    - `https://karakeep.bismigel.dev` still returns the app. (It did, until the app was removed on 2026-11-30: the tunnel ingress, the proxied CNAME and the namespace went with it and the hostname no longer resolves. Recorded here because the acceptance line is history, and a present-tense claim that a deleted app still answers is the kind of stale fact this repository keeps finding.)
     - Karakeep can reach Meilisearch and Chrome.
     - A pod outside the namespace cannot reach the Karakeep Service.
     - Pods stay Ready and do not restart.
