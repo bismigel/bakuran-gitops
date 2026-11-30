@@ -120,7 +120,7 @@ spec:
               mountPath: /var/lib/grafana
       containers:
         - name: grafana
-          image: grafana/grafana:10.4.0@sha256:f9811e4e687ffecf1a43adb9b64096c50bc0d7a782f8608530f478b6542de7d5
+          image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
           ports:
             - containerPort: 3000
               name: web
@@ -137,11 +137,10 @@ spec:
             - name: storage
               mountPath: /var/lib/grafana
           env:
-            # VictoriaLogs datasource plugin, pinned to a release zip like everything else. It
-            # downloads at container start — a boot-time network dependency, accepted here because
-            # the Grafana major bump is pending; bake the plugin into the image at that bump.
-            - name: GF_INSTALL_PLUGINS
-              value: "https://github.com/VictoriaMetrics/victorialogs-datasource/releases/download/v0.35.0/victoriametrics-logs-datasource-v0.35.0.zip;victoriametrics-logs-datasource"
+            # The VictoriaLogs plugin is NOT installed at boot any more: the 10 -> 13 state
+            # carried a /var/lib/grafana/plugins tree written by 10.4 and a sqlite DB from it,
+            # and 13.3.2 would initialise and then never open a listener. Clean slate first,
+            # plugin second, each one provable on its own.
             - name: GF_SECURITY_ADMIN_USER
               value: admin
             # Admin password from Bitwarden (ExternalSecret `grafana-admin`).
