@@ -15,27 +15,35 @@ data:
         type: vlogs
         interval: 1m
         rules:
-          # 2026-11-29: Kratos spent days failing every verification and recovery email — "535 5.7.8 authentication
-          # failed", six attempts, message abandoned — and nothing said so. A rotated Secret reached the app pods but
-          # not the Kratos pod. `for: 15m` because one retry line is a blip; fifteen minutes of them is an outage.
+          # 2026-11-29: Kratos spent days failing every verification and recovery email - "535 5.7.8 authentication
+          # failed", six attempts, then "Message was abandoned" - and nothing said so. A rotated Secret reached the app
+          # pods but not the Kratos pod.
+          #
+          # THE WINDOW IS EXPLICIT, AND THAT IS THE POINT. vmalert appends `_time:<group interval>` (1m here) to a vlogs
+          # expression that carries no time filter, which turns `for:` into a CONTINUITY requirement: the condition must
+          # hold in every 1-minute lookback for the whole `for`. Measured on this incident, the 18 authentication
+          # failures fall in 4 minutes, longest consecutive run 2 minutes, biggest gap 15 minutes - so the first version
+          # of this rule (`for: 15m`, implicit 1m lookback) could never fire, and would have been silent through exactly
+          # the outage it was written for.
+          #
+          # So: look back 30 minutes, require more than one line (one retry is a blip, a second failure is a broken
+          # credential), and no `for:` at all. It self-resolves 30 minutes after the last matching line.
           - alert: MailDeliveryFailing
-            expr: '{k8s.namespace.name="easyshortlist"} "authentication failed" | stats by (k8s.pod.name) count() as hits | filter hits:>0'
-            for: 15m
+            expr: '{k8s.namespace.name="easyshortlist"} "authentication failed" _time:30m | stats by (k8s.pod.name) count() as hits | filter hits:>1'
             labels:
               severity: high
-              blast_radius: application
             annotations:
-              summary: "{{ $labels.k8s_pod_name }} cannot authenticate to the mail server"
+              summary: "{{ index .Labels \"k8s.pod.name\" }} cannot authenticate to the mail server"
               description: "SMTP authentication is failing, so verification, recovery and invite mail is not leaving the instance. Users see 'a code has been sent' and never receive it."
               runbook_url: https://runbook.bismigel.dev/runbook/28-easyshortlist/
 
-          # The courier's own verdict, which is the authoritative one: six attempts, then abandoned.
+          # The courier's own verdict, which is the authoritative one: six attempts, then abandoned. One abandoned
+          # message IS the outage, so the threshold stays >0; `_time:1h` because a slow SMTP path can take that long to
+          # give up, and no `for:` for the same reason as above.
           - alert: MailAbandoned
-            expr: '{k8s.namespace.name="easyshortlist"} "Message was abandoned" | stats by (k8s.pod.name) count() as hits | filter hits:>0'
-            for: 5m
+            expr: '{k8s.namespace.name="easyshortlist"} "Message was abandoned" _time:1h | stats by (k8s.pod.name) count() as hits | filter hits:>0'
             labels:
               severity: high
-              blast_radius: application
             annotations:
               summary: "The mail courier has abandoned a message"
               description: "Kratos gave up delivering an email after its retries. Someone is waiting for a code or an invite that will never arrive."

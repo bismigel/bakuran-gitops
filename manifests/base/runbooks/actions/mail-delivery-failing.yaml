@@ -22,6 +22,10 @@ detect:
   - kubectl -n easyshortlist logs deploy/kratos --since=1h | grep -cE 'Unable to send email|authentication failed'
   - kubectl -n easyshortlist exec <pg pod> -c postgres -- psql -U postgres -d kratos -c "SELECT status, count(*) FROM courier_messages WHERE created_at > now() - interval '2 hours' GROUP BY status"
   expect: notempty
+  # The threshold is a decision, not an accident, and an on-call reading "no alert" must not read it as "no failures".
+  verdict: 'The rule pages on MORE THAN ONE authentication failure within 30 minutes (hits:>1): a single failure is
+    treated as a retry blip and stays quiet. "No alert" therefore does not mean "no failures" - the counts above will
+    show a lone failure that never paged. MailAbandoned is the exception: one abandoned message is enough to page.'
 diagnose:
   commands:
   - kubectl -n easyshortlist logs deploy/kratos --since=2h | grep -E 'Unable to send email' | tail -5
