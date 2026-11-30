@@ -56,6 +56,7 @@ resources:
   - dashboards/grafana-dashboard-storage.yaml
   - checks/immich-login-watch.yaml
   - checks/forgejo-mirror-check.yaml
+  - checks/forgejo-action-queue-check.yaml
   - checks/ingress-host-check.yaml
   - exporters/jellyfin-bitrate.yaml
   - checks/jellyfin-login-watch.yaml

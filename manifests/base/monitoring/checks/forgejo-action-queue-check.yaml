@@ -1,0 +1,95 @@
+# Is a CI job stuck in a state no runner will ever pick up?
+#
+# Written on 2026-11-30 after a 13-hour deadlock nobody noticed: easyshortlist's run
+# 2422 had its 'pin' job in status 7 (blocked) with task_id=0, holding the workflow's
+# concurrency group, so every later build of that repository queued behind a job that
+# could never be dispatched. Three runners were online and idle the whole time.
+#
+# Forgejo's API cannot see this: /actions/tasks only returns tasks, and a job that was
+# never handed to a runner has no task at all (task_id=0). So the check reads the two
+# tables the scheduler itself reads, and fails the Job when a job has been waiting
+# without a task for longer than a build could plausibly take. A failed Job is already
+# a paging path - JobPodsFailing fires on it, which is how the mirror check reports.
+#
+# The window is 15 minutes: the longest legitimate queue wait measured on this runner
+# pool is 649 s (2026-11-17, and that measurement is why capacity is 2 per runner).
+# Cancelled runs are excluded because Forgejo can leave their jobs in status 5.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: forgejo-action-queue-check
+  namespace: monitoring
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 120
+      template:
+        metadata:
+          labels:
+            app: forgejo-action-queue-check
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: check
+              image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -u
+                  # status 5 = waiting; task_id 0 = Forgejo never created a task for it,
+                  # i.e. no runner was ever asked to run it. r.status 5 = the run itself
+                  # is still waiting, so a cancelled run's leftover rows do not count.
+                  stuck=$(psql -t -A -c "
+                    select count(*) from action_run_job j
+                    join action_run r on r.id = j.run_id
+                    where j.status = 5 and j.task_id = 0 and r.status = 5
+                      and to_timestamp(j.created) < now() - interval '15 minutes'")
+                  if [ "${stuck:-0}" -gt 0 ]; then
+                    echo "STUCK: ${stuck} job(s) waiting without a task for over 15 minutes."
+                    echo "A blocked job holding a concurrency group looks exactly like this."
+                    psql -t -A -F' | ' -c "
+                      select j.id, o.name, to_timestamp(j.created), j.name
+                      from action_run_job j
+                      join action_run r on r.id = j.run_id
+                      join repository o on o.id = j.repo_id
+                      where j.status = 5 and j.task_id = 0 and r.status = 5
+                        and to_timestamp(j.created) < now() - interval '15 minutes'
+                      order by j.created limit 10"
+                    exit 1
+                  fi
+                  echo "queue ok: no job waiting without a task"
+              env:
+                # -rw follows a failover instead of pinning to whichever instance was
+                # primary when this manifest was written.
+                - { name: PGHOST, value: forgejo-pg-rw.forgejo.svc.cluster.local }
+                - { name: PGPORT, value: "5432" }
+                - { name: PGDATABASE, value: forgejo }
+                - { name: PGTZ, value: UTC }
+                - { name: HOME, value: /tmp }
+                - name: PGUSER
+                  valueFrom: { secretKeyRef: { name: forgejo-db, key: username } }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: forgejo-db, key: password } }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 128Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: tmp
+              emptyDir: {}
