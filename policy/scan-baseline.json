@@ -6,9 +6,6 @@
       "CVE-2026-44172",
       "CVE-2026-49261"
     ],
-    "getmeili/meilisearch:v1.41.0": [
-      "CVE-2026-31789"
-    ],
     "ghcr.io/advplyr/audiobookshelf:2.38.0": [
       "CVE-2025-7783",
       "CVE-2026-59873",
@@ -45,20 +42,6 @@
     "ghcr.io/immich-app/immich-server:v3.4.2": [
       "CVE-2026-42216",
       "CVE-2026-42217",
-      "CVE-2026-6653"
-    ],
-    "ghcr.io/karakeep-app/karakeep-chrome:release": [
-      "CVE-2026-6653"
-    ],
-    "ghcr.io/karakeep-app/karakeep:0.35.0": [
-      "CVE-2023-45853",
-      "CVE-2023-6879",
-      "CVE-2024-24790",
-      "CVE-2025-47917",
-      "CVE-2025-68121",
-      "CVE-2026-34873",
-      "CVE-2026-34875",
-      "CVE-2026-58016",
       "CVE-2026-6653"
     ],
     "ghcr.io/pab1it0/prometheus-mcp-server": [
