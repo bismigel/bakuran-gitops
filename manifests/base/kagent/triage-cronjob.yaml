@@ -42,6 +42,21 @@ spec:
             - name: state
               persistentVolumeClaim:
                 claimName: triage-state
+            # The autofix allowlist. A ConfigMap with no entries is a file of comments, so this mount is the "off"
+            # switch as much as it is configuration: no names, no issue, no change.
+            - name: autofix
+              configMap:
+                name: autofix-allowlist
+                defaultMode: 0444
+            # `optional: true` on purpose. A missing bot token must not stop the triage that this loop exists to do -
+            # a diagnosis that reaches Telegram is still worth the run, and a Job that dies on a missing secret is a
+            # silent failure dressed as a configuration error.
+            - name: forgejo
+              secret:
+                secretName: forgejo-autofix
+                optional: true
+                items: [{key: token, path: token}]
+                defaultMode: 0400
           # zot, not Docker Hub: the same `registry-cred` shape the estate's other workloads use.
           imagePullSecrets:
             - name: registry-cred
@@ -73,6 +88,8 @@ spec:
                   value: "607008268"
               volumeMounts:
                 - {name: script, mountPath: /scripts}
+                - {name: autofix, mountPath: /etc/autofix}
+                - {name: forgejo, mountPath: /etc/forgejo}
                 - {name: telegram, mountPath: /etc/telegram, readOnly: true}
                 - {name: state, mountPath: /state}
               resources:

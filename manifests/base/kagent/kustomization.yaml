@@ -12,6 +12,8 @@ resources:
   - triage-script.yaml
   - registry-cred.yaml
   - triage-cronjob.yaml
+  # The autofix allowlist: empty, and inert until both this file names an alert and the bot token exists.
+  - autofix-allowlist.yaml
   - guard-vap.yaml
   - guard-vap-binding.yaml
   # 7.7/10.14: the tool server may create Workflows in argo, and may not write anything else anywhere.

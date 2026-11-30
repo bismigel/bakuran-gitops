@@ -1,0 +1,33 @@
+# The autofix allowlist: which alerts may become a pull request, and which settled spec says how.
+#
+# Empty on purpose. An empty list means every alert is diagnosed and nothing else, which is the only safe default for
+# a loop that can write to a repository: an alert that is not named here never becomes an issue, and an issue that has
+# no pre-written spec never becomes a change. The list is data, not a code path, so adding an alert is a reviewable
+# one-line diff rather than a change to the triage loop.
+#
+# Format, one entry per line, whitespace separated:
+#
+#   <alertname>  <target repo>  <spec path in that repo>  [max issues per day, default 2]
+#
+# What a spec is: a settled, mechanical change written in advance by the human (or by the orchestrator that owns the
+# repo) - what to edit, what to prove, what not to touch. The loop never writes a spec and never asks a model to decide
+# scope at 03:00: the diagnosis is the model's job, the change is the spec's. `check-autofix` in homelab-context
+# refuses an entry whose alert has no action file in manifests/base/runbooks/actions/ or whose line is malformed.
+#
+# Why the paths here are in another repository: the fix lands where the code lives (easyshortlist, bakuran-gitops), and
+# the issue is opened on that repository, not on this one.
+#
+# Provisioning this for real (a human step, not done by any agent):
+#   1. create a Forgejo token for a dedicated bot account, scoped to issues:write on the target repos only;
+#   2. store it in Bitwarden Secrets Manager and let ESO sync it as `kagent/forgejo-autofix` (key `token`);
+#   3. the CronJob mounts that Secret optional, so until it exists this file has no effect at all.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: autofix-allowlist
+  namespace: kagent
+data:
+  # No entries yet. The first one will be an alert whose remedy is a settled rule change, not a diagnosis that needs a
+  # human to think - and it will be added together with its spec, never before it.
+  allowlist: |
+    # <alertname>  <repo>  <spec path>  [max per day]

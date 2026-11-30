@@ -121,6 +121,50 @@ data:
       awk -v d="$today" '!($1==d && $2 ~ /^[0-9]+$/)' "$BUDGET" >> "$BUDGET.new" 2>/dev/null || true
       mv "$BUDGET.new" "$BUDGET"
 
+      # --- autofix dispatch. OFF unless three things are all true: the allowlist names this alert, a settled spec exists
+      # for it in the target repository, and a bot token is mounted. Absence of any of them is a no-op, which is why the
+      # Secret is mounted `optional` - a loop that cannot open an issue must still telegram its diagnosis.
+      #
+      # The issue is opened on the PUBLIC host, not on forgejo.forgejo.svc: network-policies/kagent-egress.yaml allows
+      # public egress and excludes cluster-internal ranges, so the service URL is the one that hangs. Measured against
+      # the policy file, not guessed - the same rule that makes a tail of this loop look like a slow API otherwise.
+      if [ -r /etc/autofix/allowlist ] && [ -r /etc/forgejo/token ]; then
+        entry=$(awk -v n="$name" '$1==n && $2 !~ /^#/ {print; exit}' /etc/autofix/allowlist)
+        if [ -n "$entry" ]; then
+          # shellcheck disable=SC2086
+          set -- $entry
+          af_repo=${2:-}; af_spec=${3:-}; af_cap=${4:-2}
+          af_today=$(grep -c "^$(date -u +%Y-%m-%d) ${name}$" /state/autofix 2>/dev/null || true)
+          af_today=${af_today:-0}
+          if [ -z "$af_repo" ] || [ -z "$af_spec" ]; then
+            echo "autofix: ${name} is allowlisted but its line is incomplete - not opening an issue"
+          elif [ "$af_today" -ge "$af_cap" ]; then
+            echo "autofix: ${name} already at its daily ceiling (${af_today}/${af_cap})"
+          else
+            # The body carries the alert labels and the diagnosis, never candidate data: a redaction miss names a KIND
+            # and a SHAPE, and this issue is read by people and by a worker that must not learn a real value.
+            af_body=$(jq -nc               --arg a "$name" --arg s "$af_spec" --arg i "$instance" --arg st "$starts" \
+              --arg su "$summary" --arg an "$ans" \
+              '{body: ("Autofix request. The spec below is authoritative: it was written in advance and it, not this issue, decides scope and proofs.\n\n"
+                + "- alert: `" + $a + "`\n- instance: `" + $i + "`\n- firing since: `" + $st + "`\n- summary: " + $su + "\n\n"
+                + "## What the triage agent said\n\n" + $an + "\n\n"
+                + "## Owned by\n\n`" + $s + "` in this repository. If the spec is missing, stop: an issue without a spec is a question for a human, not a task for a worker.\n\n"
+                + "_Opened by the kagent triage loop. No candidate text is in this issue, by construction._")}' \
+              | jq -c --arg t "autofix: ${name}" '{title:$t, body:(.body), labels:["autofix"]}')
+            af_code=$(curl -sS -m 20 -o /tmp/af.json -w '%{http_code}' -X POST \
+              -H "Authorization: token $(cat /etc/forgejo/token)" -H 'Content-Type: application/json' \
+              "https://git.bismigel.dev/api/v1/repos/bismigel/${af_repo}/issues" --data "$af_body")
+            case "$af_code" in
+              2*) echo "autofix: opened an issue on ${af_repo} for ${name} -> ${af_spec}"
+                  printf '%s %s\n' "$(date -u +%Y-%m-%d)" "$name" >> /state/autofix
+                  # The ceiling file is a budget, not a log: keep a week.
+                  sort -u /state/autofix | tail -200 > /state/autofix.tmp && mv /state/autofix.tmp /state/autofix ;;
+              *) echo "autofix: issue open failed (${af_code}): $(head -c 300 /tmp/af.json 2>/dev/null)" ;;
+            esac
+          fi
+        fi
+      fi
+
       # Straight to the chat the alert arrived in: a diagnosis nobody reads is a log line. Prefixed so it is clear
       # this is a model's reading of the cluster, not a measurement.
       #
