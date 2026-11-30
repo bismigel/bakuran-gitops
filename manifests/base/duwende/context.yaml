@@ -453,7 +453,7 @@ data:
     - **credentials/**, host SSH keys + k3s kubeconfig + BWS token, per box
       (`modules/backup.nix`). Restores the SOPS identity.
     - **appdata/**, stateful app data (config PVCs: *arrs/Jellyfin/Grafana/Prometheus/
-      Hermes/Kavita/LazyLibrarian/Karakeep, plus the Immich Postgres dump and photo
+      Hermes/Kavita/LazyLibrarian, plus the Immich Postgres dump and photo
       library), from the control plane via `kubectl exec` (`modules/backup-apps.nix`).
     - **nixstation/**, the admin box's own files (context, SSH keys, `cloudflare-backup`,
       SOPS keyring, age keys, `.env`) (`nix-station/modules/home/backup.nix`).
@@ -484,8 +484,8 @@ data:
       `:8989`, Radarr `:7878`, Prowlarr `:9696`, Bazarr `:6767`, qBittorrent `:8081`,
       SABnzbd `:8082`).
     - **NetworkPolicies** default to ingress-only deny in the app namespaces (`apps`,
-      `books`, `default`, `downloads`, `homepage`, `immich`, `media`,
-      `duwende`). Same-namespace and `ingress-nginx` are allowed; media to
+      `books`, `default`, `downloads`, `homepage`, `immich`, `media`, `duwende`).
+      Same-namespace and `ingress-nginx` are allowed; media to
       books/default/downloads, monitoring to default/immich, and duwende to media
       are explicit. Egress stays open. Jellyfin keeps a LAN-only `192.168.10.0/24:8096`
       exception for TV clients; the public path stays on the tunnel.
