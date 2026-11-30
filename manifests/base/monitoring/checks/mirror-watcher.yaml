@@ -7,9 +7,8 @@
 #
 # A GitHub webhook would close that gap, at the price of an Access bypass on
 # `/api/webhook*` so a public CI system's POST can reach a pod in the adjacent
-# namespace - for a merge that started inside this cluster. It also needs the shared
-# HMAC secret in the webhook receiver. This does it without either: it runs in the
-# cluster and reads the branch head from Forgejo directly.
+# namespace - for a merge that started inside this cluster. This does it without
+# either: it runs in the cluster and reads the branch head from Forgejo directly.
 #
 # Why Forgejo and not GitHub for the head: three of the repos ArgoCD reads
 # (easyshortlist, bismigel-site, private-api) are private on GitHub, so an anonymous
@@ -77,6 +76,9 @@ data:
     easyshortlist
     status-api
     tools-site
+  # One pass. The Deployment loops around it, so editing this file takes effect within
+  # one cycle instead of needing a pod restart - the shell re-reads the script each time
+  # it is started.
   watch.sh: |
     #!/bin/sh
     set -u
@@ -94,10 +96,11 @@ data:
         | grep -aoE '"id":"[0-9a-f]{40}"' | head -1 | cut -d'"' -f4
     }
 
-    # pretty=false is not cosmetic: the API server answers with indented JSON by default
-    # in this cluster (measured: 31340 lines versus 1), and the item split below only
-    # works on one line per item. Without it the whole list is a single blob, the first
-    # "name" is not the Application's, and the comparison silently does nothing.
+    # pretty=false is not cosmetic: this cluster's API server answers with indented JSON
+    # by default (measured: 31340 lines versus 1), and the item split below only works
+    # when each item is adjacent to its opening brace. Without it the whole list is one
+    # blob, the first "name" is not the Application's, and the comparison silently does
+    # nothing - a guard that cannot fail.
     list_apps() {
       curl -sf --max-time 15 --cacert "$CA" -H "Authorization: Bearer $TOKEN" \
         "$API/apis/argoproj.io/v1alpha1/namespaces/$NS/applications?limit=500&pretty=false"
@@ -110,47 +113,41 @@ data:
         -d '{"metadata":{"annotations":{"argocd.argoproj.io/refresh":"normal"}}}'
     }
 
-    echo "mirror-watcher starting; $(grep -c . /config/repos) repo(s) watched"
-    while true; do
-      APPS=$(list_apps)
-      if [ -z "$APPS" ]; then
-        echo "ERROR: cannot list Applications (token or RBAC); retrying in 60s"
-        sleep 60; continue
+    APPS=$(list_apps)
+    if [ -z "$APPS" ]; then
+      echo "ERROR: cannot list Applications (token or RBAC)"
+      exit 1
+    fi
+
+    while read -r repo; do
+      [ -z "$repo" ] && continue
+      head=$(repo_head "$repo")
+      if [ -z "$head" ]; then
+        echo "WARN $repo: branch head unreadable (token scope or missing repo)"
+        continue
       fi
-      while read -r repo; do
-        [ -z "$repo" ] && continue
-        head=$(repo_head "$repo")
-        if [ -z "$head" ]; then
-          echo "WARN $repo: branch head unreadable (token scope or missing repo)"
-          continue
-        fi
-        # One item per Application: ArgoCD returns compact JSON and `metadata` precedes
-        # `spec`, so the first "name" in an item is the Application name. The revision is
-        # the last "revision" in the item, because status.history (old revisions) sorts
-        # before status.sync in the serialised object.
-        printf '%s' "$APPS" | tr -d '\n' | sed 's/{"apiVersion"/\n{"apiVersion"/g' \
-          | grep -F "\"repoURL\":\"https://github.com/bismigel/$repo.git\"" \
-          | while IFS= read -r item; do
-              app=$(printf '%s' "$item" | grep -aoE '"name":"[^"]+"' | head -1 | cut -d'"' -f4)
-              rev=$(printf '%s' "$item" | grep -aoE '"revision":"[0-9a-f]{40}"' | tail -1 | cut -d'"' -f4)
-              [ -z "$app" ] && continue
-              [ -z "$rev" ] && { echo "WARN $app: no synced revision; skipping"; continue; }
-              [ "$rev" = "$head" ] && continue
-              last=$(cat "/tmp/woken-$app" 2>/dev/null || true)
-              if [ "$last" = "$head" ]; then
-                continue
-              fi
-              echo "wake $app: forgejo=$(printf '%s' "$head" | cut -c1-8) argocd=$(printf '%s' "$rev" | cut -c1-8)"
-              if wake "$app"; then
-                printf '%s' "$head" > "/tmp/woken-$app"
-                echo "  refresh=normal set"
-              else
-                echo "  PATCH failed"
-              fi
-            done
-      done < /config/repos
-      sleep 30
-    done
+      # One item per Application: the API returns compact JSON with pretty=false, and
+      # `metadata` precedes `spec`, so the first "name" in an item is the Application's.
+      # The revision is the LAST "revision" in the item, because status.history (old
+      # revisions) sorts before status.sync - taking the first gave a stale history entry.
+      printf '%s' "$APPS" | tr -d '\n' | sed 's/{"apiVersion"/\n{"apiVersion"/g' \
+        | grep -F "\"repoURL\":\"https://github.com/bismigel/$repo.git\"" \
+        | while IFS= read -r item; do
+            app=$(printf '%s' "$item" | grep -aoE '"name":"[^"]+"' | head -1 | cut -d'"' -f4)
+            rev=$(printf '%s' "$item" | grep -aoE '"revision":"[0-9a-f]{40}"' | tail -1 | cut -d'"' -f4)
+            [ -z "$app" ] && continue
+            [ -z "$rev" ] && { echo "WARN $app: no synced revision; skipping"; continue; }
+            [ "$rev" = "$head" ] && continue
+            [ "$(cat "/tmp/woken-$app" 2>/dev/null || true)" = "$head" ] && continue
+            echo "wake $app: forgejo=$(printf '%s' "$head" | cut -c1-8) argocd=$(printf '%s' "$rev" | cut -c1-8)"
+            if wake "$app"; then
+              printf '%s' "$head" > "/tmp/woken-$app"
+              echo "  refresh=normal set"
+            else
+              echo "  PATCH failed"
+            fi
+          done
+    done < /config/repos
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -183,7 +180,11 @@ spec:
       containers:
         - name: watcher
           image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
-          command: ["/bin/sh", "/config/watch.sh"]
+          # The loop is here, not inside the script, so a ConfigMap edit takes effect
+          # within one cycle instead of needing a pod restart. Learned the hard way: the
+          # first version ran its own `while true`, and the fix to it never started until
+          # the pod was replaced by hand.
+          command: ["/bin/sh", "-c", "while true; do /bin/sh /config/watch.sh; sleep 30; done"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
