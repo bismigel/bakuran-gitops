@@ -106,8 +106,11 @@ data:
         "$API/apis/argoproj.io/v1alpha1/namespaces/$NS/applications?limit=500&pretty=false"
     }
 
+    # -o /dev/null: the PATCH echoes the whole updated Application, which is half a page
+    # of JSON per wake in the log. The status code is what matters, so -f turns a non-2xx
+    # into a failure and the body is discarded.
     wake() {
-      curl -sf --max-time 15 --cacert "$CA" -H "Authorization: Bearer $TOKEN" \
+      curl -sf -o /dev/null --max-time 15 --cacert "$CA" -H "Authorization: Bearer $TOKEN" \
         -H 'Content-Type: application/merge-patch+json' -X PATCH \
         "$API/apis/argoproj.io/v1alpha1/namespaces/$NS/applications/$1" \
         -d '{"metadata":{"annotations":{"argocd.argoproj.io/refresh":"normal"}}}'
@@ -136,7 +139,16 @@ data:
             app=$(printf '%s' "$item" | grep -aoE '"name":"[^"]+"' | head -1 | cut -d'"' -f4)
             rev=$(printf '%s' "$item" | grep -aoE '"revision":"[0-9a-f]{40}"' | tail -1 | cut -d'"' -f4)
             [ -z "$app" ] && continue
-            [ -z "$rev" ] && { echo "WARN $app: no synced revision; skipping"; continue; }
+            if [ -z "$rev" ]; then
+              # Applications whose source is a chart, or that have never synced, have no
+              # revision. Say it once per head instead of every 30 seconds: 3 apps times
+              # 2880 cycles a day is a log nobody reads.
+              [ "$(cat "/tmp/warned-$app" 2>/dev/null || true)" = "$head" ] || {
+                echo "WARN $app: no synced revision; skipping"
+                printf '%s' "$head" > "/tmp/warned-$app"
+              }
+              continue
+            fi
             [ "$rev" = "$head" ] && continue
             [ "$(cat "/tmp/woken-$app" 2>/dev/null || true)" = "$head" ] && continue
             echo "wake $app: forgejo=$(printf '%s' "$head" | cut -c1-8) argocd=$(printf '%s' "$rev" | cut -c1-8)"
