@@ -94,9 +94,13 @@ data:
         | grep -aoE '"id":"[0-9a-f]{40}"' | head -1 | cut -d'"' -f4
     }
 
+    # pretty=false is not cosmetic: the API server answers with indented JSON by default
+    # in this cluster (measured: 31340 lines versus 1), and the item split below only
+    # works on one line per item. Without it the whole list is a single blob, the first
+    # "name" is not the Application's, and the comparison silently does nothing.
     list_apps() {
       curl -sf --max-time 15 --cacert "$CA" -H "Authorization: Bearer $TOKEN" \
-        "$API/apis/argoproj.io/v1alpha1/namespaces/$NS/applications?limit=500"
+        "$API/apis/argoproj.io/v1alpha1/namespaces/$NS/applications?limit=500&pretty=false"
     }
 
     wake() {
@@ -124,7 +128,7 @@ data:
         # `spec`, so the first "name" in an item is the Application name. The revision is
         # the last "revision" in the item, because status.history (old revisions) sorts
         # before status.sync in the serialised object.
-        printf '%s' "$APPS" | sed 's/{"apiVersion"/\n{"apiVersion"/g' \
+        printf '%s' "$APPS" | tr -d '\n' | sed 's/{"apiVersion"/\n{"apiVersion"/g' \
           | grep -F "\"repoURL\":\"https://github.com/bismigel/$repo.git\"" \
           | while IFS= read -r item; do
               app=$(printf '%s' "$item" | grep -aoE '"name":"[^"]+"' | head -1 | cut -d'"' -f4)
