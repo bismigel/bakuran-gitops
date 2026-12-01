@@ -10,8 +10,11 @@
 # push mirror that lags means ArgoCD is reading a stale tree, which is
 # outage-shaped. So this check runs every 5 minutes and raises two alerts:
 #
-#   ForgejoMirrorLag   - a push mirror errored, never synced, or is more than
-#                        10 minutes behind the newest default-branch commit.
+#   ForgejoMirrorLag   - a push mirror never synced, is more than 10 minutes
+#                        behind the newest default-branch commit, or carries a
+#                        recorded error that two independent checks could not
+#                        disprove. Forgejo keeps the loser's error after a raced
+#                        push, so a bare `last_error` pages on a healthy mirror.
 #   ForgejoMirrorStale - the original 72h check, for pull mirrors and for push
 #                        mirrors that have stopped syncing entirely.
 #
@@ -116,6 +119,40 @@ spec:
                       fire "[{\"labels\":{\"alertname\":\"ForgejoMirrorAuthInURL\",\"severity\":\"warning\",\"instance\":\"$HOST\",\"repo\":\"$1\"},\"endsAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}]" >/dev/null 2>&1 || true
                     }
 
+                    # The GitHub-side head of a branch, or empty when GitHub cannot be read (private repository,
+                    # rate limit, no egress). Empty is not evidence of anything: it only means proof (1) is
+                    # unavailable, and the caller falls through to proof (2) or to the alert.
+                    #
+                    # Asked only when the cheap path already reports a problem - never per repository per run -
+                    # because the unauthenticated limit is 60 calls/hour/IP and this check sees 47 repositories
+                    # twelve times an hour. Measured 2026-12-01: anonymous requests from the workstation return
+                    # 404 even for public repositories, so in practice proof (1) is usually absent here.
+                    gh_head() {   # gh_head <repo> <branch>
+                      curl -sf -m 10 -H 'Accept: application/vnd.github+json' \
+                        "${GH_API:-https://api.github.com}/repos/bismigel/$1/commits/$2" 2>/dev/null \
+                        | tr ',' '\n' | grep -o '"sha":"[^"]*"' | head -1 | cut -d'"' -f4
+                    }
+
+                    # Is a recorded problem still true? A `last_error` is a claim about an *attempt*, not about the
+                    # state. Two pushes racing for one repository leave "could not lock config file config: File
+                    # exists" behind after the winning push has already landed the commit - three times in one night
+                    # (2026-12-01) with every mirror current, and each one woke a human for nothing.
+                    # Two independent proofs, strongest first, and the caller alerts when neither holds:
+                    #   1. the two heads are equal, when GitHub can be read at all;
+                    #   2. Forgejo's own last_update is at or after the newest commit's timestamp - a later
+                    #      successful push necessarily carries every commit before it.
+                    mirror_is_current() {   # mirror_is_current <repo> <branch> <local_sha> <push_epoch> <commit_epoch>
+                      if [ -n "$3" ]; then
+                        h=$(gh_head "$1" "$2")
+                        if [ -n "$h" ] && [ "$h" = "$3" ]; then printf 'heads agree on %.12s' "$3"; return 0; fi
+                      fi
+                      if [ "$4" -gt 0 ] && [ "$5" -gt 0 ] && [ "$4" -ge "$5" ]; then
+                        printf 'the last successful push postdates the newest commit by %ss' "$(( $4 - $5 ))"
+                        return 0
+                      fi
+                      return 1
+                    }
+
                     # UTC ISO-8601 (YYYY-MM-DDTHH:MM:SS[.frac]Z) -> epoch seconds, 0 when absent/zero/unparseable.
                     to_epoch() {
                       case "$1" in ""|0001*|1970*) echo 0; return;; esac
@@ -148,8 +185,9 @@ spec:
                           push_err=$(printf '%s' "$push_json" | tr ',' '\n' | grep -o '"last_error":"[^"]*"' | head -1 | cut -d'"' -f4)
                           branch=$(printf '%s' "$repo_json" | tr ',' '\n' | grep -o '"default_branch":"[^"]*"' | head -1 | cut -d'"' -f4)
                           [ -n "$branch" ] || branch=main
-                          commit_raw=$(curl -sf -m 20 -H "Authorization: token $TOKEN" "$BASE/repos/bismigel/$r/commits?sha=$branch&limit=1" \
-                                       | tr ',' '\n' | grep -o '"created":"[^"]*"' | head -1 | cut -d'"' -f4)
+                          commit_json=$(curl -sf -m 20 -H "Authorization: token $TOKEN" "$BASE/repos/bismigel/$r/commits?sha=$branch&limit=1")
+                          commit_raw=$(printf '%s' "$commit_json" | tr ',' '\n' | grep -o '"created":"[^"]*"' | head -1 | cut -d'"' -f4)
+                          local_sha=$(printf '%s' "$commit_json" | tr ',' '\n' | grep -o '"sha":"[^"]*"' | head -1 | cut -d'"' -f4)
                           push_ts=$(to_epoch "$push_raw")
                           commit_ts=$(to_epoch "$commit_raw")
 
@@ -169,20 +207,32 @@ spec:
 
                           # Lag: has the mirror picked up the newest default-branch commit, and recently?
                           if [ -n "$push_err" ]; then
-                            # Backslashes too: the regex extraction can end on one, and a trailing backslash would
-                            # escape the closing quote and make the alert body invalid JSON.
-                            err=$(printf '%s' "$push_err" | sed 's/\\/\\\\/g; s/"/\\"/g')
-                            echo "LAG-ERROR $r: $push_err"
-                            alert_lag "$r" "$r push mirror error: $err"
-                            stale=$((stale+1))
+                            if why=$(mirror_is_current "$r" "$branch" "$local_sha" "$push_ts" "$commit_ts"); then
+                              echo "LAG-ERROR-RECOVERED $r: '$push_err' is stale news - $why"
+                              resolve_lag "$r"
+                            else
+                              # Backslashes too: the regex extraction can end on one, and a trailing backslash would
+                              # escape the closing quote and make the alert body invalid JSON.
+                              err=$(printf '%s' "$push_err" | sed 's/\\/\\\\/g; s/"/\\"/g')
+                              echo "LAG-ERROR $r: $push_err"
+                              alert_lag "$r" "$r push mirror error: $err"
+                              stale=$((stale+1))
+                            fi
                           elif [ "$push_ts" -eq 0 ]; then
                             echo "LAG-NEVER $r: push mirror has no last_update"
                             alert_lag "$r" "$r push mirror has never synced"
                             stale=$((stale+1))
                           elif [ "$commit_ts" -gt "$push_ts" ] && [ $((now - commit_ts)) -gt "$MAX_LAG" ]; then
-                            echo "LAG $r: mirror is $(( (now - commit_ts) / 60 ))m behind"
-                            alert_lag "$r" "$r GitHub mirror is behind Forgejo by $(( (now - commit_ts) / 60 ))m (threshold 10m)"
-                            stale=$((stale+1))
+                            # last_update moves only on a successful push, so it can trail a commit whose push
+                            # actually landed (a raced or retried push). The heads settle it when they can be read.
+                            if why=$(mirror_is_current "$r" "$branch" "$local_sha" "$push_ts" "$commit_ts"); then
+                              echo "LAG-RECOVERED $r: timestamps disagree but the mirror is current - $why"
+                              resolve_lag "$r"
+                            else
+                              echo "LAG $r: mirror is $(( (now - commit_ts) / 60 ))m behind"
+                              alert_lag "$r" "$r GitHub mirror is behind Forgejo by $(( (now - commit_ts) / 60 ))m (threshold 10m)"
+                              stale=$((stale+1))
+                            fi
                           else
                             echo "ok-lag $r: mirror is current"
                             resolve_lag "$r"
