@@ -224,7 +224,13 @@ spec:
               value: "45.4.0"
 
           resources:
-            requests: { cpu: 100m, memory: 128Mi }
+            # 10m of CPU request, not 100m (2026-12-01). A CI runner is idle most of the
+            # time and bursty when it is not: the *limit* is what bounds a build (2 CPU), and
+            # the request only has to make the pod schedulable. At 100m it could not be
+            # placed at all: calamansi-intel sits at 3470m of 3500m allocatable, so a third
+            # replica of the 100m request was unschedulable, and the required podAntiAffinity
+            # (one runner per node, deliberate) left the pod Pending and the pool at 2/3.
+            requests: { cpu: 10m, memory: 128Mi }
             # 3 Gi, because the host executor runs every job inside this container: the 1 Gi limit was shared by
             # concurrent `scan` (trivy, image layers) and `buildah` steps, which is where an `Init:OOMKilled` comes from.
             # 2 CPU: a buildah job on patola can otherwise take all four cores from the VM, Longhorn and etcd. The
