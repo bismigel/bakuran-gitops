@@ -85,12 +85,32 @@ data:
             annotations:
               summary: "EasyShortlist is burning its 2%/24h job-failure budget 14.4x faster than allowed"
               runbook_url: "https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistjobfailureburnrate"
+          # Two alerts, one meaning each (source of truth: easyshortlist
+          # deploy/observability/rules/easyshortlist-slo.yml; adapted here only for the runbook host, as the
+          # other five in this file are). Measured 2026-12-01: the staging counter split into three faults,
+          # and only one of them is fixable by a redactor rule -
+          #
+          #   stage=redact        a vault value the pass missed          rule in rules/cases.yaml  redact_misses row: yes
+          #   stage=prescore      the same value caught before the prompt same rule                  redact_misses row: no
+          #   stage=prescore_job  a CANDIDATE value in the job text       no redactor rule fixes it  redact_misses row: no
+          #
+          # `recordRedactMiss` writes a row for StageRedact alone, so a prescore_job block has no shape to write a
+          # rule from. Routing that into the loop that writes rules would ask for a rule that cannot help.
           - alert: EasyShortlistLeakBlock
             expr: sum by (stage) (increase(easyshortlist_leak_blocks_total[5m])) > 0
             for: 1m
             labels: { severity: warning }
             annotations:
               summary: "A leak block refused an LLM call (stage in labels): a vault value survived redaction; a human should inspect the redaction failure"
+              runbook_url: "https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistleakblock"
+          # The narrow one: the only stage whose remedy is a row in rules/cases.yaml. This is what the autofix
+          # allowlist is for; EasyShortlistLeakBlock above stays the human-facing "any leak, any stage" signal.
+          - alert: EasyShortlistRedactionLeak
+            expr: sum(increase(easyshortlist_leak_blocks_total{stage="redact"}[5m])) > 0
+            for: 1m
+            labels: { severity: warning }
+            annotations:
+              summary: "Redaction refused a CV: a vault value survived the pass, and one rule row is the fix"
               runbook_url: "https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistleakblock"
           - alert: EasyShortlistScoreDisagreement
             expr: |

@@ -16,6 +16,10 @@ runbook_repo: ln
 measured: '2026-11-30'
 alerts:
 - EasyShortlistLeakBlock
+# The narrow trigger, same diagnose and same remedy: only stage=redact has a redact_misses row to read a
+# shape from, and only stage=redact is fixed by a rules/cases.yaml row. The policy-fixable one is what the
+# autofix loop is allowed to act on; the broad alert stays for humans.
+- EasyShortlistRedactionLeak
 detect:
   commands:
   - kubectl -n monitoring get --raw '/api/v1/namespaces/monitoring/services/victoriametrics:8428/proxy/api/v1/query?query=sum%20by%20(stage)%20(increase(easyshortlist_leak_blocks_total%5B24h%5D))' | jq -r '.data.result[] | (.metric.stage + " " + .value[1])'

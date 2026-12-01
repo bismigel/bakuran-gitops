@@ -29,6 +29,7 @@ data:
   DeploymentReplicasUnavailable: "action=deployment-replicas-unavailable where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/25-kubernetes-workloads-and-argocd/#deploymentreplicasunavailable"
   EasyShortlistJobFailureBurnRate: "action=- where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistjobfailureburnrate"
   EasyShortlistLeakBlock: "action=easyshortlist-leak-block where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistleakblock"
+  EasyShortlistRedactionLeak: "action=easyshortlist-leak-block where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistleakblock"
   EasyShortlistScoreDisagreement: "action=- where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistscoredisagreement"
   EasyShortlistTimeToScoreBurnRate: "action=- where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlisttimetoscoreburnrate"
   EtcdDbSizeNearQuota: "action=- where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/26-storage-etcd-longhorn-disks/#etcddbsizenearquota"
