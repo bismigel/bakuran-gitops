@@ -71,6 +71,14 @@ spec:
         - ports:
             - {port: "9093", protocol: TCP}
 
+    # Dedicated AI gateway on malunggay-ai (.85) via LiteLLM HTTPS (:443 only).
+    # Scoped to a single /32 and port so the rest of the LAN stays excluded below.
+    - toCIDR:
+        - 192.168.10.85/32
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+
     # The internet, minus everything that belongs to this estate.
     - toCIDRSet:
         - cidr: 0.0.0.0/0

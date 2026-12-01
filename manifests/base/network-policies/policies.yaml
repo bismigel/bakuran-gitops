@@ -269,6 +269,13 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+    # Opt-in egress to malunggay-ai (.85) LiteLLM HTTPS gateway (llm.ai.svc:443).
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.85/32
+      ports:
+        - protocol: TCP
+          port: 443
 ---
 # Homepage needs DNS and the Kubernetes API. It does not need general internet
 # egress for server-side work.
@@ -463,6 +470,13 @@ spec:
       ports:
         - protocol: TCP
           port: 6443
+    # Opt-in egress to malunggay-ai (.85) LiteLLM HTTPS gateway (llm.ai.svc:443).
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.85/32
+      ports:
+        - protocol: TCP
+          port: 443
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
