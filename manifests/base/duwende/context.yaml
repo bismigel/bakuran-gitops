@@ -246,7 +246,9 @@ data:
     - **Topology:** one **3-node k3s cluster** (embedded etcd, no taints): `sitaw-amd` (.82, platform + ArgoCD + ingress +
       cloudflared), `calamansi-intel` (.81, media pinned by nodeSelector), `patola-thinkcentre` (.80, third etcd member, also
       Immich Postgres + Redis). `kamatis-mbp` (.83) left the cluster 2026-10-28 — now the staging host
-      (`bakuran-infra/staging/`). Public edge: `*.bismigel.dev` via Cloudflare Tunnel (connectors on .81/.82) + Zero Trust Access.
+      (`bakuran-infra/staging/`). `malunggay-ai` (.85) is declared as a fourth k3s host for bleeding-edge AI work and
+      a `/mnt/models` mount (epic 20; the flake is the source of that table, not this line). Public edge: `*.bismigel.dev`
+      via Cloudflare Tunnel (connectors on .81/.82) + Zero Trust Access.
     - **Repos:** `bakuran-infra` (NixOS hosts + DR, deploy-rs), `bakuran-gitops` (ArgoCD), `bismigel-site`, `media-mcp`,
       `homelab-app-template`, plus per-app repos.
     - **Deploy:** app repo `main` → CI builds → GHCR → ArgoCD syncs. OS: edit `bakuran-infra`, `deploy-rs`.
@@ -294,6 +296,7 @@ data:
     | `calamansi-intel` | 192.168.10.81 | yes | longhorn, media, media/audiobooks, media/books, scratch |
     | `sitaw-amd` | 192.168.10.82 | yes | backup-sd, longhorn, longhorn-wdc, media, media-nvme |
     | `kamatis-mbp` | 192.168.10.83 | **no** | data |
+    | `malunggay-ai` | 192.168.10.85 | yes | models |
     <!-- END facts:hosts -->
     
     That table is **derived**, not typed: `scripts/facts.py` reads `bakuran-infra`'s flake
