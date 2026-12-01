@@ -31,3 +31,4 @@ data:
   # human to think - and it will be added together with its spec, never before it.
   allowlist: |
     # <alertname>  <repo>  <spec path>  [max per day]
+    EasyShortlistRedactionLeak  easyshortlist  docs/autofix/redaction-leak-block.md  2
