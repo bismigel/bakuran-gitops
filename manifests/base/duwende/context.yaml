@@ -703,10 +703,20 @@ data:
     **Host up, cluster off.** Port 22 answers and `br-staging` is `10.10.50.1/24`, but the
     three guests (`10.10.50.10/.11/.12`) are unreachable and no libvirt/qemu unit is
     running, so there is no staging cluster and no `:6443`. Rehearsing a datapath change on
-    staging therefore needs those guests started first — and `.83` is not yet declaratively
-    reproducible either: `bakuran-infra` #88 declares the podman Grafana 13 container, but
-    `deploy-rs` fails at `setupSecrets` and rolls the host back, so the container runs by
-    hand (`/var/lib/grafana13`, `192.168.10.83:3000`) on a previous generation.
+    staging therefore needs those guests started first.
+    
+    **`.83` is deployable again, 2026-12-01** (`bakuran-infra` #98). Every deploy used to die
+    in the `setupSecrets` activation phase and roll back: the host key was regenerated on
+    2026-11-28 and its age identity was never added to the SOPS recipients, so
+    `sops-install-secrets` could not unwrap the data keys. The `&kamatis-mbp` anchor in
+    `.sops.yaml` now carries the key derived from the current host key
+    (`age1f7fdh43…`), and the files under `network/exports/` were re-keyed with it. Proof,
+    not inference: `deploy-rs` activated, `sops-install-secrets` logged the import with that
+    fingerprint, magic rollback found its canary and confirmed, and `/run/secrets` now holds
+    `ghcr_pull_token`, `homelab_backup_env`, `k3s_cluster_token` and `rendered`. The podman
+    Grafana 13 container (`/var/lib/grafana13`, `:3000`) can now be deployed by command
+    rather than by hand; the guests are still down, so that has not been exercised end to
+    end.
     
     ## Storage (cluster)
     **Immich** lives on Longhorn volumes on `.80` (`library`, `postgres`), not on a host
