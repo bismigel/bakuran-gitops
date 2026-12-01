@@ -61,6 +61,7 @@ spec:
   # Staging's own cluster runs the same overlay via clusters/staging/.
   destinations:
     # every namespace an Application actually targets today
+    - {server: https://kubernetes.default.svc, namespace: ai}
     - {server: https://kubernetes.default.svc, namespace: apps}
     - {server: https://kubernetes.default.svc, namespace: argocd}
     - {server: https://kubernetes.default.svc, namespace: books}

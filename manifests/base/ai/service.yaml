@@ -1,0 +1,35 @@
+# Native cluster service name for the standalone malunggay-ai (.85) LiteLLM HTTPS gateway.
+# Workloads call `https://llm.ai.svc:443/v1` with their per-workload virtual key from ESO and
+# validate TLS against the malunggay-ai internal Root CA (no raw IPs in app manifests).
+#
+# Egress is opt-in per namespace: calling namespaces must explicitly allow `192.168.10.85/32`
+# TCP 443 in `manifests/base/network-policies/`.
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm
+  namespace: ai
+spec:
+  ports:
+    - name: https
+      protocol: TCP
+      port: 443
+      targetPort: 443
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: llm-malunggay-ai
+  namespace: ai
+  labels:
+    kubernetes.io/service-name: llm
+addressType: IPv4
+ports:
+  - name: https
+    protocol: TCP
+    port: 443
+endpoints:
+  - addresses:
+      - 192.168.10.85
+    conditions:
+      ready: true
