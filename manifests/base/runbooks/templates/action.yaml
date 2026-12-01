@@ -41,6 +41,9 @@ spec:
         - - name: deployment-replicas-unavailable
             when: '"{{workflow.parameters.action}}" == "deployment-replicas-unavailable"'
             template: run-deployment-replicas-unavailable
+        - - name: easyshortlist-leak-block
+            when: '"{{workflow.parameters.action}}" == "easyshortlist-leak-block"'
+            template: run-easyshortlist-leak-block
         - - name: etcd-quorum-at-risk
             when: '"{{workflow.parameters.action}}" == "etcd-quorum-at-risk"'
             template: run-etcd-quorum-at-risk
@@ -125,6 +128,24 @@ spec:
           kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -15
           
           printf '\nverdict: %s\n' 'Unschedulable pods name a resource (cpu, memory, a nodeSelector with no matching node); ImagePullBackOff names the registry or the pull secret; CrashLoopBackOff needs the pod log rather than the event. The event text decides which of those it is.'
+          ) 2>&1 | { mkdir -p /tmp && tee /tmp/verdict.txt; }
+      outputs:
+        parameters:
+          - name: verdict
+            valueFrom:
+              path: /tmp/verdict.txt
+
+    # easyshortlist-leak-block - A candidate was refused because a personal value survived redaction
+    - name: run-easyshortlist-leak-block
+      script:
+        image: registry.bismigel.dev/ops-run@sha256:6022b133b68a966c7a73be56604eb3dbc5441638d35b205848c13cc215ed4cfb
+        command: [/bin/sh]
+        source: |
+          (
+          kubectl -n easyshortlist exec easyshortlist-pg-1 -c postgres -- psql -U postgres -d easyshortlist -c "SELECT kind, shape, len, count(*), max(redactor_version) FROM redact_misses WHERE status = 'open' AND created_at > now() - interval '7 days' GROUP BY 1,2,3 ORDER BY 4 DESC LIMIT 20"
+          kubectl -n easyshortlist exec easyshortlist-pg-1 -c postgres -- psql -U postgres -d easyshortlist -c "SELECT status, count(*) FROM redact_misses WHERE created_at > now() - interval '30 days' GROUP BY 1"
+          
+          printf '\nverdict: %s\n' '`shape` is the whole diagnosis: `aaaa` is a bare name the model missed, `aa_aaaa` a hyphenated compound, `9_999_999_9999` a phone number, `aaa 9999` an ID. `len` confirms it (a 4-rune `aaaa` is a first name, a 24-rune one is a name plus a title the model ran together). No rows means the counter moved but nothing was recorded, which points at the Go side'\''s write path (T165) rather than at a rule. Never select the CV, the candidate or any column not listed above: they do not exist on this table, and a query that looks for them is the mistake this table exists to prevent.'
           ) 2>&1 | { mkdir -p /tmp && tee /tmp/verdict.txt; }
       outputs:
         parameters:

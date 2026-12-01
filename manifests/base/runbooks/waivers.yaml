@@ -118,6 +118,10 @@ group:
   where: cluster
   alerts:
   - EasyShortlistJobFailureBurnRate
-  - EasyShortlistLeakBlock
   - EasyShortlistScoreDisagreement
   - EasyShortlistTimeToScoreBurnRate
+  # EasyShortlistLeakBlock is NOT here any more (2026-12-01): it has an action file
+  # (actions/easyshortlist-leak-block.yaml), so the waiver's "the app's own signals are
+  # the diagnosis" now contradicts a file that answers the question properly. A waiver is
+  # for an alert with no action, not a second opinion beside one. check-alert-coverage
+  # refuses the overlap, which is how this was caught.

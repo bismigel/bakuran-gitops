@@ -1,0 +1,45 @@
+# A vault value survived redaction, so the pipeline refused the CV instead of scoring it. Nobody lost data - the
+# candidate is not scored and the CV bytes were dropped - but the same miss recurs until a rule catches it, and a
+# person cannot write that rule without the value, which by design does not exist anywhere after the fact.
+#
+# Since T165 (easyshortlist, migration 0030) every refusal writes one `redact_misses` row carrying kind, shape, len,
+# fingerprint, redactor_version - never the value. The shape is the value's character classes (`aa_aaaa`,
+# `9_999_999_9999`), which is enough to write a narrow rule. This alert is the trigger for that loop: the diagnosis
+# here is mechanical, and the remedy is a settled spec, not a guess made at 03:00.
+id: easyshortlist-leak-block
+title: A candidate was refused because a personal value survived redaction
+severity: medium
+blast_radius: cluster
+reversible: true
+runbook: runbook/28-easyshortlist/#easyshortlistleakblock
+runbook_repo: ln
+measured: '2026-11-30'
+alerts:
+- EasyShortlistLeakBlock
+detect:
+  commands:
+  - kubectl -n monitoring get --raw '/api/v1/namespaces/monitoring/services/victoriametrics:8428/proxy/api/v1/query?query=sum%20by%20(stage)%20(increase(easyshortlist_leak_blocks_total%5B24h%5D))' | jq -r '.data.result[] | (.metric.stage + " " + .value[1])'
+  expect: notempty
+  # Zero series is a correct answer and it is what this cluster has had so far: it means the TSDB has no increase in
+  # the window, not that the metric is missing. An entirely absent metric is caught by the SLO's own `absent()` rules.
+  verdict: 'A non-zero value for stage=redact is the number of LLM calls this instance has refused in the window. One
+    is one missed CV. The count is the priority signal (a repeated shape is a recurring miss, a single one is usually a
+    new document format), not the alert itself: the alert fires on the first increase over five minutes.'
+diagnose:
+  commands:
+  - "kubectl -n easyshortlist exec easyshortlist-pg-1 -c postgres -- psql -U postgres -d easyshortlist -c \"SELECT kind, shape, len, count(*), max(redactor_version) FROM redact_misses WHERE status = 'open' AND created_at > now() - interval '7 days' GROUP BY 1,2,3 ORDER BY 4 DESC LIMIT 20\""
+  - "kubectl -n easyshortlist exec easyshortlist-pg-1 -c postgres -- psql -U postgres -d easyshortlist -c \"SELECT status, count(*) FROM redact_misses WHERE created_at > now() - interval '30 days' GROUP BY 1\""
+  verdict: >-
+    `shape` is the whole diagnosis: `aaaa` is a bare name the model missed, `aa_aaaa` a hyphenated compound,
+    `9_999_999_9999` a phone number, `aaa 9999` an ID. `len` confirms it (a 4-rune `aaaa` is a first name, a 24-rune one
+    is a name plus a title the model ran together). No rows means the counter moved but nothing was recorded, which
+    points at the Go side's write path (T165) rather than at a rule. Never select the CV, the candidate or any column
+    not listed above: they do not exist on this table, and a query that looks for them is the mistake this table
+    exists to prevent.
+remedy:
+  commands: []
+  why_safe: >-
+    No automatic remedy here. The fix is one row in services/redactor/rules/cases.yaml plus one synthetic fixture,
+    written against docs/autofix/redaction-leak-block.md in easyshortlist, and merged only inside that spec's
+    envelope. It is deliberately not a command: a shell remedy that "fixes redaction" at 03:00 is the failure mode the
+    whole design exists to prevent.
