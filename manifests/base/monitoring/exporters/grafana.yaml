@@ -137,9 +137,19 @@ spec:
             - name: storage
               mountPath: /var/lib/grafana
           env:
-            # The VictoriaLogs plugin is not installed at boot while 13 lands: one change at a time,
-            # and the image's own bundled plugins are stated in its release notes. It comes back in
-            # its own pull request once the base is proven serving.
+            # The VictoriaLogs plugin, installed at boot so a fresh PVC is not a silent regression:
+            # the datasource below needs it, and without it the log panels die one volume at a time.
+            #
+            # Pinned to the catalog's version on purpose. 0.35.0 is what the live volume holds (a hand
+            # install during the 13 upgrade, from GitHub, not from grafana.com) and it CANNOT be
+            # expressed here: Grafana 13's background installer treats "version not in the catalog" as a
+            # fatal module failure and exits 1, so pinning it turns a lost plugin into a CrashLoop.
+            # Proven 2026-12-01 in a throwaway pod with an emptyDir.
+            # 0.34.0 is the newest version grafana.com returns; proven on an empty volume: plugin
+            # installed, `/api/datasources/uid/victorialogs/health` OK, and a real LogsQL query
+            # (`* | stats count() total`) returned a frame. Expect the live pod to go 0.35.0 -> 0.34.0.
+            - name: GF_INSTALL_PLUGINS
+              value: victoriametrics-logs-datasource 0.34.0
             - name: GF_SECURITY_ADMIN_USER
               value: admin
             # Admin password from Bitwarden (ExternalSecret `grafana-admin`).
