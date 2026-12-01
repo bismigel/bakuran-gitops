@@ -1,0 +1,31 @@
+# The bot that turns an `autofix`-labelled issue into a rule row and a fixture (epic 19.8) needs
+# exactly one capability: open an issue, nothing else. So it is a dedicated Forgejo account
+# (`autofix-bot`, uid 45) whose token carries `write:issue` + `read:repository` and nothing more,
+# and who is a collaborator on bismigel/easyshortlist only.
+#
+# What was proven on 2026-12-01 when the token was minted, with the token itself:
+#   read easyshortlist            200
+#   read another repository       404   (not a collaborator anywhere else)
+#   open an issue                 201   (probe issue #750, deleted immediately after)
+#   write a file via the API      403   (contents API is the push path)
+#   git push                      denied (rejected by the server, rc 128)
+#
+# The value lives in Bitwarden Secrets Manager as `forgejo-autofix-token`, in the `homelab-kube`
+# project like every other credential here. Nothing else in the estate reads it, and it is inert
+# until `autofix-allowlist.yaml` names an alert.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-autofix
+  namespace: kagent
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden
+  target:
+    name: forgejo-autofix
+  data:
+    - secretKey: token
+      remoteRef:
+        key: forgejo-autofix-token
