@@ -1,31 +1,20 @@
 # Native cluster service name for the standalone malunggay-ai (.85) LiteLLM HTTPS gateway.
 # Workloads call `https://llm.ai.svc:443/v1` with their per-workload virtual key from ESO and
-# validate TLS against the `ai-ca-bundle` ConfigMap in this namespace (no raw IPs in app manifests).
+# validate TLS against the `ai-ca-bundle` ConfigMap in this namespace.
 #
-# Uses v1/Endpoints (not discovery.k8s.io/EndpointSlice): ArgoCD excludes EndpointSlice by default
-# (`ExcludedResourceWarning`), whereas v1/Endpoints syncs cleanly and Kubernetes' built-in
-# EndpointSliceMirroringController mirrors it into an EndpointSlice automatically.
+# Uses `type: ExternalName` (`llm.lan` -> 192.168.10.85 via Unbound on .1 and .80): ArgoCD's
+# default `resource.exclusions` skips both `v1/Endpoints` and `discovery.k8s.io/EndpointSlice`,
+# whereas an ExternalName Service is synced natively by ArgoCD with zero raw IPs in GitOps.
 apiVersion: v1
 kind: Service
 metadata:
   name: llm
   namespace: ai
 spec:
+  type: ExternalName
+  externalName: llm.lan
   ports:
     - name: https
       protocol: TCP
       port: 443
       targetPort: 443
----
-apiVersion: v1
-kind: Endpoints
-metadata:
-  name: llm
-  namespace: ai
-subsets:
-  - addresses:
-      - ip: 192.168.10.85
-    ports:
-      - name: https
-        port: 443
-        protocol: TCP
