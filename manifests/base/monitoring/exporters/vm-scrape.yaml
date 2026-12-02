@@ -343,9 +343,11 @@ data:
               host: 'malunggay-ai'
       # LiteLLM proxy on malunggay-ai (.85) reached over the existing HTTPS front door
       # (`llm.ai.svc.cluster.local:443`) using the ESO-synced bearer token and local Root CA.
+      # Trailing slash is required: FastAPI responds 307 to plain `http://...:443/metrics/`
+      # without it, which nginx rejects with 400 (measured 2026-12-01).
       - job_name: 'litellm'
         scheme: https
-        metrics_path: /metrics
+        metrics_path: /metrics/
         bearer_token_file: /etc/prometheus/litellm-token/token
         tls_config:
           ca_file: /etc/prometheus/ai-ca/ca.crt
