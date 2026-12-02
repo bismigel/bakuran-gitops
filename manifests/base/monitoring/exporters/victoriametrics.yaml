@@ -120,6 +120,8 @@ spec:
           volumeMounts:
             - { name: config, mountPath: /etc/prometheus, readOnly: true }
             - { name: storage, mountPath: /storage }
+            - { name: ai-ca-bundle, mountPath: /etc/prometheus/ai-ca, readOnly: true }
+            - { name: litellm-metrics-token, mountPath: /etc/prometheus/litellm-token, readOnly: true }
           resources:
             # 768Mi was an observer's limit. The production store OOMKilled at 680Mi on 2026-11-21, and
             # every vmalert rule failed for ~5 minutes while the store restarted. 2Gi is the measured
@@ -149,6 +151,10 @@ spec:
           configMap: { name: metrics-scrape-config }
         - name: storage
           persistentVolumeClaim: { claimName: victoriametrics }
+        - name: ai-ca-bundle
+          configMap: { name: ai-ca-bundle }
+        - name: litellm-metrics-token
+          secret: { secretName: litellm-metrics-token }
 ---
 apiVersion: v1
 kind: Service

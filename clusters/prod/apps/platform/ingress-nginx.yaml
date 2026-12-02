@@ -52,6 +52,12 @@ spec:
           # maxSurge/maxUnavailable 1 so a rollout still progresses when only
           # two nodes are schedulable: the old pod leaves and frees its node.
           replicaCount: 2
+          metrics:
+            enabled: true
+            port: 10254
+          podAnnotations:
+            prometheus.io/scrape: "true"
+            prometheus.io/port: "10254"
           updateStrategy:
             type: RollingUpdate
             rollingUpdate:

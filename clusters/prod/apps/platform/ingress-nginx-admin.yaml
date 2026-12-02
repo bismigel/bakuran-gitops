@@ -63,6 +63,12 @@ spec:
             controllerValue: k8s.io/ingress-nginx-admin
           ingressClass: nginx-admin
           replicaCount: 2
+          metrics:
+            enabled: true
+            port: 10254
+          podAnnotations:
+            prometheus.io/scrape: "true"
+            prometheus.io/port: "10254"
           updateStrategy:
             type: RollingUpdate
             rollingUpdate:

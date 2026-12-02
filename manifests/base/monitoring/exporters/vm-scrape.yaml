@@ -326,3 +326,39 @@ data:
             target_label: instance
           - target_label: __address__
             replacement: blackbox-exporter.monitoring.svc:9115
+      # malunggay-ai (.85) standalone AI host (Epic 20). Kept in its own jobs rather than
+      # `node-exporter` so Bakuran's 3-node cluster queries and alerts never miscount .85
+      # as a cluster member. Firewall on .85 admits .80-.82 only on :9100, :9400, :9401.
+      - job_name: 'malunggay-node'
+        static_configs:
+          - targets: ['192.168.10.85:9100']
+            labels:
+              instance: 'malunggay-ai'
+              host: 'malunggay-ai'
+      - job_name: 'malunggay-dcgm'
+        static_configs:
+          - targets: ['192.168.10.85:9400']
+            labels:
+              instance: 'malunggay-ai'
+              host: 'malunggay-ai'
+      # LiteLLM proxy on malunggay-ai (.85) reached over the existing HTTPS front door
+      # (`llm.ai.svc.cluster.local:443`) using the ESO-synced bearer token and local Root CA.
+      - job_name: 'litellm'
+        scheme: https
+        metrics_path: /metrics
+        bearer_token_file: /etc/prometheus/litellm-token/token
+        tls_config:
+          ca_file: /etc/prometheus/ai-ca/ca.crt
+        static_configs:
+          - targets: ['llm.ai.svc.cluster.local:443']
+            labels:
+              instance: 'malunggay-ai'
+              host: 'malunggay-ai'
+      # Read-only vLLM `/metrics` proxy on .85:9401 (all other paths return 404; returns 200
+      # with `vllm_scrape_proxy_upstream_up 0` when vLLM is scaled to 0 so TargetDown stays quiet).
+      - job_name: 'vllm'
+        static_configs:
+          - targets: ['192.168.10.85:9401']
+            labels:
+              instance: 'malunggay-ai'
+              host: 'malunggay-ai'

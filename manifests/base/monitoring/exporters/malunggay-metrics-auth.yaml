@@ -1,0 +1,41 @@
+# Auth and TLS trust material for scraping LiteLLM `/metrics` on malunggay-ai (.85).
+#
+# The CA bundle is the same Root CA declared in `manifests/base/ai/ca-bundle.yaml` (ConfigMaps are
+# namespace-scoped, so monitoring keeps its own read-only copy for VictoriaMetrics' `tls_config`).
+# The bearer token is synced from Bitwarden (`litellm-master-key`) via ESO so no credential ever
+# enters git or the scrape ConfigMap.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-ca-bundle
+  namespace: monitoring
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIBfzCCASWgAwIBAgIRALFtNSfntF88Ym7TrMw8eSQwCgYIKoZIzj0EAwIwHzEd
+    MBsGA1UEAxMUbWFsdW5nZ2F5LWFpLXJvb3QtY2EwHhcNMjYxMjAxMTcwMDA0WhcN
+    MzYxMTI4MTcwMDA0WjAfMR0wGwYDVQQDExRtYWx1bmdnYXktYWktcm9vdC1jYTBZ
+    MBMGByqGSM49AgEGCCqGSM49AwEHA0IABNzO5f+JBaVTLb0z+VAN5Hh4wyMyUcP1
+    jHv0lHF/zI/lAHcwmzzJpKRYqML9PGNCsvJc+InLFgkDfIBumv97XVWjQjBAMA4G
+    A1UdDwEB/wQEAwICpDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBQZWkdXd2IM
+    1/ToXFWLCSw52x3nXjAKBggqhkjOPQQDAgNIADBFAiAiyXbwPQzpa9a7swdhp7q8
+    nRtJJMqajEbZATdDymuXeAIhAKiaIaS3GHeFfSMmxYyomp0ypSO2X9T+X2f5FXDP
+    qdZc
+    -----END CERTIFICATE-----
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: litellm-metrics-token
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden
+  target:
+    name: litellm-metrics-token
+  data:
+    - secretKey: token
+      remoteRef:
+        key: litellm-master-key

@@ -62,6 +62,7 @@ resources:
   - exporters/jellyfin-bitrate.yaml
   - checks/jellyfin-login-watch.yaml
   - exporters/kube-state-metrics.yaml
+  - exporters/malunggay-metrics-auth.yaml
   - exporters/victoriametrics.yaml
   - exporters/vmalert.yaml
   - exporters/kube-vip.yaml
