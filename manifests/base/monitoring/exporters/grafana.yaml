@@ -1,10 +1,10 @@
 # Grafana: the read side of the estate's telemetry, and the only part of this directory that was
 # never in question. Both candidate stacks served it; it is the interface, not the backend.
 #
-# Its datasources point at VictoriaMetrics (2026-11-21). The uid `prometheus` is kept as an alias for
-# `victoriametrics` on purpose: 216 panels pin that uid, and repointing one datasource is a smaller
-# change than editing 216 panels to say the same URL. The day those dashboards are regenerated, the
-# alias can go.
+# Its datasources point at VictoriaMetrics (2026-11-21). The `metrics` uid is what every provisioned
+# dashboard now pins (the 2026-12 consolidation rewrote them all). The legacy `prometheus` uid is kept
+# as an alias on the same URL so out-of-tree/older dashboard JSON does not break; removing it is a
+# separate change.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -29,10 +29,9 @@ data:
       - name: VictoriaMetrics
         orgId: 1
     datasources:
-      # A role-named default (`metrics`), and the OLD uid kept as an alias on the same URL. Every one of the 204
-      # panel references pins `prometheus` (measured 2026-11-24), so the alias is the row that does the work and the
-      # default is the one nobody selects - but rewriting 204 panels to say the same thing is churn with a failure
-      # mode, and a default named for the role is what stops this file being edited when the backend changes.
+      # A role-named default (`metrics`), and the OLD uid kept as an alias on the same URL. The 2026-12 dashboard
+      # consolidation rewrote every provisioned panel to pin `metrics`; the alias stays for anything still pinning
+      # `prometheus` (out-of-tree dashboards), so this file still need not change when the backend does.
       - name: Metrics
         uid: metrics
         type: prometheus
@@ -190,26 +189,17 @@ spec:
           # file instead of a 20KB blob, and the review diff stays readable.
           projected:
             sources:
+              # 9 dashboards after the 2026-12 consolidation (14 flat -> 7 consolidated + 2 AI dashboards).
               - configMap: { name: grafana-dashboard-overview }
               - configMap: { name: grafana-dashboard-storage }
               - configMap: { name: grafana-dashboard-control-plane }
-              - configMap: { name: grafana-dashboard-power }
               - configMap: { name: grafana-dashboard-edge }
-              - configMap: { name: grafana-dashboard-slo }
-              - configMap: { name: grafana-dashboard-cilium }
-              - configMap: { name: grafana-dashboard-containers }
-              - configMap: { name: grafana-dashboard-longhorn }
-              # grafana-dashboard-network has existed since 2026-10-25 but was never listed
-              # here, so it never reached Grafana. Found by the 2026-11-01 gap audit.
               - configMap: { name: grafana-dashboard-network }
-              - configMap: { name: grafana-dashboard-network-devices }
+              - configMap: { name: grafana-dashboard-ai-host }
+              - configMap: { name: grafana-dashboard-llm }
               # Every dashboard must be listed TWICE: once as a ConfigMap in the kustomization, and once here.
-              # Adding only the first is silent - the file renders, CI passes, and Grafana never sees it. The
-              # comment eight lines up is about this exact failure on 2026-10-25, and it happened again on
-              # 2026-11-13 with the switch dashboard.
-              - configMap: { name: grafana-dashboard-switch }
-              # Third occurrence of the silent gap above (network 2026-10-25, switch 2026-11-13,
-              # alerts 2026-11-29): the ConfigMap rendered and CI passed, but Grafana never saw it.
+              # Adding only the first is silent - the file renders, CI passes, and Grafana never sees it. That
+              # failure hit network (2026-10-25), switch (2026-11-13) and alerts (2026-11-29).
               - configMap: { name: grafana-dashboard-alerts }
               - configMap: { name: grafana-dashboard-shortlist }
         - name: dashboard-provider

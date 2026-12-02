@@ -1,4 +1,7 @@
 # Managed by GitOps. Edit panels here; Grafana reloads them within 30s.
+#
+# Consolidates the former Storage & Media and Longhorn dashboards (2026-12).
+# node_filesystem_* queries are scoped to job="node-exporter".
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,16 +11,17 @@ data:
   storage.json: |
     {
       "uid": "homelab-storage",
-      "title": "Homelab Storage & Media",
+      "title": "Storage & Longhorn",
       "tags": [
         "homelab",
         "storage",
-        "media"
+        "media",
+        "longhorn"
       ],
       "timezone": "browser",
       "graphTooltip": 1,
       "schemaVersion": 39,
-      "version": 4,
+      "version": 5,
       "refresh": "30s",
       "time": {
         "from": "now-30d",
@@ -43,20 +47,47 @@ data:
         ]
       },
       "editable": true,
+      "links": [
+        {
+          "asDropdown": true,
+          "icon": "external link",
+          "includeVars": false,
+          "keepTime": true,
+          "tags": [
+            "homelab"
+          ],
+          "targetBlank": false,
+          "title": "Homelab Dashboards",
+          "type": "dashboards"
+        }
+      ],
       "panels": [
+        {
+          "id": 1,
+          "type": "row",
+          "title": "Media Pool & Node Filesystems",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
         {
           "id": 2,
           "type": "stat",
           "title": "Media pool free",
           "gridPos": {
             "x": 0,
-            "y": 0,
+            "y": 1,
             "w": 8,
             "h": 4
           },
           "targets": [
             {
-              "expr": "node_filesystem_avail_bytes{mountpoint=\"/mnt/media\"}",
+              "expr": "node_filesystem_avail_bytes{job=\"node-exporter\",mountpoint=\"/mnt/media\"}",
               "refId": "A"
             }
           ],
@@ -102,7 +133,7 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
@@ -111,13 +142,13 @@ data:
           "title": "Media pool size",
           "gridPos": {
             "x": 8,
-            "y": 0,
+            "y": 1,
             "w": 8,
             "h": 4
           },
           "targets": [
             {
-              "expr": "node_filesystem_size_bytes{mountpoint=\"/mnt/media\"}",
+              "expr": "node_filesystem_size_bytes{job=\"node-exporter\",mountpoint=\"/mnt/media\"}",
               "refId": "A"
             }
           ],
@@ -143,7 +174,7 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
@@ -152,13 +183,13 @@ data:
           "title": "Projected full in",
           "gridPos": {
             "x": 16,
-            "y": 0,
+            "y": 1,
             "w": 8,
             "h": 4
           },
           "targets": [
             {
-              "expr": "clamp_min(node_filesystem_avail_bytes{mountpoint=\"/mnt/media\"} / (-deriv(node_filesystem_avail_bytes{mountpoint=\"/mnt/media\"}[6h])) / 86400, 0)",
+              "expr": "clamp_min(node_filesystem_avail_bytes{job=\"node-exporter\",mountpoint=\"/mnt/media\"} / (-deriv(node_filesystem_avail_bytes{job=\"node-exporter\",mountpoint=\"/mnt/media\"}[6h])) / 86400, 0)",
               "refId": "A"
             }
           ],
@@ -204,7 +235,7 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
@@ -213,13 +244,13 @@ data:
           "title": "Media pool used % (30d)",
           "gridPos": {
             "x": 0,
-            "y": 4,
+            "y": 5,
             "w": 24,
             "h": 8
           },
           "targets": [
             {
-              "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/mnt/media\"} / node_filesystem_size_bytes{mountpoint=\"/mnt/media\"}) * 100",
+              "expr": "(1 - node_filesystem_avail_bytes{job=\"node-exporter\",mountpoint=\"/mnt/media\"} / node_filesystem_size_bytes{job=\"node-exporter\",mountpoint=\"/mnt/media\"}) * 100",
               "refId": "A",
               "legendFormat": "used %"
             }
@@ -271,22 +302,22 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 7,
+          "id": 6,
           "type": "table",
           "title": "Filesystems on the media box",
           "gridPos": {
             "x": 0,
-            "y": 12,
+            "y": 13,
             "w": 24,
             "h": 8
           },
           "targets": [
             {
-              "expr": "node_filesystem_avail_bytes{instance=~\"192.168.10.81.*\",fstype!~\"tmpfs|overlay|squashfs|nsfs\"}",
+              "expr": "node_filesystem_avail_bytes{job=\"node-exporter\",instance=~\"192.168.10.81.*\",fstype!~\"tmpfs|overlay|squashfs|nsfs\"}",
               "refId": "A",
               "format": "table",
               "instant": true
@@ -307,16 +338,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 8,
+          "id": 7,
           "type": "table",
           "title": "PVC usage",
           "gridPos": {
             "x": 0,
-            "y": 20,
+            "y": 21,
             "w": 24,
             "h": 8
           },
@@ -344,16 +375,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 9,
+          "id": 8,
           "type": "table",
           "title": "Largest container logs",
           "gridPos": {
             "x": 0,
-            "y": 28,
+            "y": 29,
             "w": 24,
             "h": 8
           },
@@ -380,16 +411,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 10,
+          "id": 9,
           "type": "timeseries",
           "title": "Volume used bytes",
           "gridPos": {
             "x": 0,
-            "y": 36,
+            "y": 37,
             "w": 24,
             "h": 8
           },
@@ -427,8 +458,528 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
+          }
+        },
+        {
+          "id": 10,
+          "type": "row",
+          "title": "Longhorn Volumes & Disks",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 45,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 11,
+          "type": "stat",
+          "title": "Volumes healthy",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 46,
+            "w": 6,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(longhorn_volume_robustness{state=\"healthy\"} == 1)",
+              "instant": true
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "auto",
+            "colorMode": "value",
+            "graphMode": "area"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 12,
+          "type": "stat",
+          "title": "Degraded or faulted",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 46,
+            "w": 6,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(longhorn_volume_robustness{state=~\"degraded|faulted|unknown\"} == 1)",
+              "instant": true
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "auto",
+            "colorMode": "value",
+            "graphMode": "area"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "0",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 13,
+          "type": "stat",
+          "title": "Worst volume fill %",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 46,
+            "w": 6,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(longhorn_volume_actual_size_bytes / on (volume) longhorn_volume_capacity_bytes)",
+              "instant": true
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "auto",
+            "colorMode": "value",
+            "graphMode": "area"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "max": 1,
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 0.8
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.9
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 14,
+          "type": "stat",
+          "title": "Worst node fill %",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 46,
+            "w": 6,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(sum by (node) (longhorn_node_storage_usage_bytes) / sum by (node) (longhorn_node_storage_capacity_bytes))",
+              "instant": true
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "auto",
+            "colorMode": "value",
+            "graphMode": "area"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "max": 1,
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 0.8
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.85
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 15,
+          "type": "bargauge",
+          "title": "Volume fill %",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 50,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "longhorn_volume_actual_size_bytes / on (volume) longhorn_volume_capacity_bytes",
+              "legendFormat": "{{pvc}}"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "showUnfilled": true,
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "max": 1,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 0.8
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.9
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 16,
+          "type": "bargauge",
+          "title": "Node storage fill %",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 50,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (node) (longhorn_node_storage_usage_bytes) / sum by (node) (longhorn_node_storage_capacity_bytes)",
+              "legendFormat": "{{node}}"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "showUnfilled": true,
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "max": 1,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 0.8
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.85
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 17,
+          "type": "bargauge",
+          "title": "Disk fill %",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 58,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "longhorn_disk_usage_bytes / longhorn_disk_capacity_bytes",
+              "legendFormat": "{{node}}/{{disk}}"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "showUnfilled": true,
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "max": 1,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 0.85
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.9
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 18,
+          "type": "timeseries",
+          "title": "Volume actual size",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 58,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "longhorn_volume_actual_size_bytes",
+              "legendFormat": "{{pvc}}"
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 19,
+          "type": "stat",
+          "title": "Longhorn on OS filesystems",
+          "description": "Bytes Longhorn holds in default-disk-* disks, which are directories inside / on each node. Not zero today - all three nodes run replicas there, which is the standing decision in NEXT-STEPS.md - and this panel is what replaced the alert that could only ever be red: it rises here so the ratio rules above can stay quiet until the headroom is actually being spent. and the image store, so filling it loses the control plane instead of degrading a volume. LonghornDataOnRootFilesystem fires above 15%.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 66,
+            "w": 24,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(longhorn_disk_usage_bytes{disk=~\"default-disk-.*\"})",
+              "instant": true
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value",
+            "colorMode": "value",
+            "graphMode": "none"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "decimals": 1,
+              "noValue": "0",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 1
+                  },
+                  {
+                    "color": "red",
+                    "value": 107374182400
+                  }
+                ]
+              }
+            },
+            "overrides": []
           }
         }
-      ]
+      ],
+      "description": "Media pool and node filesystems, then Longhorn volume and disk health. Consolidates the former Storage & Media and Longhorn dashboards; node_filesystem_* queries are scoped to job=\"node-exporter\"."
     }

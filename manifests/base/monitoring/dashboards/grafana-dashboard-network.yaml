@@ -1,10 +1,8 @@
 # Managed by GitOps. Edit panels here; Grafana reloads them within 30s.
 #
-# Why these panels exist (2026-10-25): the tunnel handshook for an hour while
-# blackholing every packet, and no dashboard showed the difference. "Egress data
-# path" is the panel that would have answered it; "restarts" is the operation
-# that strands the node; the ArgoCD spread panel exists because every replica
-# silently sat on one host.
+# Consolidates the former Network (WireGuard), Network devices (OPNsense/AP/DNS),
+# Switch (Netgear GS108Tv3, job="switch") and Cilium dashboards (2026-12).
+# Switch series carry no `node` label: they key on instance/device, never node.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -14,17 +12,18 @@ data:
   network.json: |
     {
       "uid": "homelab-network",
-      "title": "Homelab Network \u2014 tunnel, egress, HA",
+      "title": "Network & Perimeter",
       "tags": [
         "homelab",
         "network",
+        "cilium",
         "wireguard",
-        "argocd"
+        "switch"
       ],
       "timezone": "browser",
       "graphTooltip": 1,
       "schemaVersion": 39,
-      "version": 2,
+      "version": 5,
       "refresh": "30s",
       "time": {
         "from": "now-24h",
@@ -49,18 +48,46 @@ data:
           }
         ]
       },
+      "editable": true,
+      "links": [
+        {
+          "asDropdown": true,
+          "icon": "external link",
+          "includeVars": false,
+          "keepTime": true,
+          "tags": [
+            "homelab"
+          ],
+          "targetBlank": false,
+          "title": "Homelab Dashboards",
+          "type": "dashboards"
+        }
+      ],
       "panels": [
         {
           "id": 1,
+          "type": "row",
+          "title": "WireGuard Egress & Network Health",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 2,
           "type": "stat",
           "title": "Egress data path (not handshake)",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 0,
-            "y": 0,
+            "y": 1,
             "w": 8,
             "h": 4
           },
@@ -70,7 +97,7 @@ data:
               "expr": "wireguard_egress_ok",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "editorMode": "code",
               "legendFormat": ""
@@ -125,16 +152,16 @@ data:
           }
         },
         {
-          "id": 2,
+          "id": 3,
           "type": "stat",
           "title": "Handshake age",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 8,
-            "y": 0,
+            "y": 1,
             "w": 8,
             "h": 4
           },
@@ -144,7 +171,7 @@ data:
               "expr": "time() - wireguard_latest_handshake_seconds",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "editorMode": "code",
               "legendFormat": "up to date"
@@ -182,16 +209,16 @@ data:
           }
         },
         {
-          "id": 3,
+          "id": 4,
           "type": "stat",
           "title": "wg-quick restarts (24h)",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 16,
-            "y": 0,
+            "y": 1,
             "w": 8,
             "h": 4
           },
@@ -201,7 +228,7 @@ data:
               "expr": "increase(wireguard_unit_restarts[24h])",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "editorMode": "code",
               "legendFormat": "restarts"
@@ -251,16 +278,16 @@ data:
           }
         },
         {
-          "id": 4,
+          "id": 5,
           "type": "timeseries",
           "title": "Tunnel traffic",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 0,
-            "y": 4,
+            "y": 5,
             "w": 12,
             "h": 8
           },
@@ -270,7 +297,7 @@ data:
               "expr": "rate(wireguard_rx_bytes[5m])",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "editorMode": "code",
               "legendFormat": "rx"
@@ -280,7 +307,7 @@ data:
               "expr": "rate(wireguard_tx_bytes[5m])",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "editorMode": "code",
               "legendFormat": "tx"
@@ -310,16 +337,16 @@ data:
           }
         },
         {
-          "id": 5,
+          "id": 6,
           "type": "timeseries",
           "title": "Egress probe",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 12,
-            "y": 4,
+            "y": 5,
             "w": 12,
             "h": 8
           },
@@ -329,7 +356,7 @@ data:
               "expr": "wireguard_egress_seconds",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "editorMode": "code",
               "legendFormat": "probe seconds"
@@ -339,7 +366,7 @@ data:
               "expr": "wireguard_egress_ok",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "editorMode": "code",
               "legendFormat": "egress ok"
@@ -367,6 +394,1272 @@ data:
               "sort": "none"
             }
           }
+        },
+        {
+          "type": "stat",
+          "title": "Health (1 = up)",
+          "gridPos": {
+            "x": 0,
+            "y": 13,
+            "w": 12,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background",
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "expr": "netdev_up",
+              "legendFormat": "{{target}}",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "expr": "netdev_wan_up",
+              "legendFormat": "wan",
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "expr": "netdev_dns_up",
+              "legendFormat": "dns",
+              "refId": "C",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 7
+        },
+        {
+          "type": "stat",
+          "title": "Management certificate",
+          "gridPos": {
+            "x": 12,
+            "y": 13,
+            "w": 12,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "d"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background",
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "expr": "netdev_tls_days_left",
+              "legendFormat": "{{target}}",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 8
+        },
+        {
+          "id": 9,
+          "type": "row",
+          "title": "Router (OPNsense) & DNS",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 17,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "type": "timeseries",
+          "title": "Device management latency (TCP connect, ms)",
+          "gridPos": {
+            "x": 0,
+            "y": 18,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "expr": "netdev_tcp_ms",
+              "legendFormat": "{{target}}",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 10
+        },
+        {
+          "type": "timeseries",
+          "title": "WAN and resolver latency (ms)",
+          "gridPos": {
+            "x": 12,
+            "y": 18,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "expr": "netdev_wan_tcp_ms",
+              "legendFormat": "WAN",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "expr": "netdev_dns_query_ms",
+              "legendFormat": "resolver",
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 11
+        },
+        {
+          "type": "timeseries",
+          "title": "Router interface throughput",
+          "gridPos": {
+            "x": 0,
+            "y": 26,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bps"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "expr": "rate(opnsense_interface_rx_bytes{iface=~\"em0|em1\"}[5m])*8",
+              "legendFormat": "{{iface}} rx",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "expr": "rate(opnsense_interface_tx_bytes{iface=~\"em0|em1\"}[5m])*8",
+              "legendFormat": "{{iface}} tx",
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 12
+        },
+        {
+          "type": "timeseries",
+          "title": "Router interface errors",
+          "gridPos": {
+            "x": 12,
+            "y": 26,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "expr": "rate(opnsense_interface_rx_errors[15m])",
+              "legendFormat": "{{iface}} rx",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 13
+        },
+        {
+          "type": "stat",
+          "title": "pf state table",
+          "gridPos": {
+            "x": 0,
+            "y": 34,
+            "w": 8,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background",
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "expr": "opnsense_pf_states_current",
+              "legendFormat": "current",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "expr": "opnsense_pf_states_limit",
+              "legendFormat": "limit",
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 14
+        },
+        {
+          "type": "stat",
+          "title": "Router memory",
+          "gridPos": {
+            "x": 8,
+            "y": 34,
+            "w": 8,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background",
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "expr": "opnsense_memory_used_bytes",
+              "legendFormat": "used",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "expr": "opnsense_memory_total_bytes",
+              "legendFormat": "total",
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 15
+        },
+        {
+          "type": "stat",
+          "title": "DHCP leases",
+          "gridPos": {
+            "x": 16,
+            "y": 34,
+            "w": 8,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background",
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "expr": "opnsense_dhcp_leases",
+              "legendFormat": "in use",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 16
+        },
+        {
+          "type": "timeseries",
+          "title": "Gateway loss / delay (present only when dpinger is enabled)",
+          "gridPos": {
+            "x": 0,
+            "y": 38,
+            "w": 24,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "expr": "opnsense_gateway_loss_percent",
+              "legendFormat": "{{gateway}} loss %",
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "expr": "opnsense_gateway_delay_ms",
+              "legendFormat": "{{gateway}} delay ms",
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "id": 17
+        },
+        {
+          "id": 18,
+          "type": "row",
+          "title": "LAN Switch — Netgear GS108Tv3 (OpenWrt)",
+          "collapsed": true,
+          "gridPos": {
+            "x": 0,
+            "y": 46,
+            "w": 24,
+            "h": 1
+          },
+          "panels": [
+            {
+              "id": 19,
+              "title": "Up",
+              "type": "timeseries",
+              "gridPos": {
+                "x": 0,
+                "y": 1,
+                "w": 6,
+                "h": 4
+              },
+              "description": "1 means the exporter answered. The switch has no `node` label, so this is keyed on instance.",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "up{job=\"switch\"}",
+                  "legendFormat": "{{instance}}"
+                }
+              ]
+            },
+            {
+              "id": 20,
+              "title": "Uptime",
+              "type": "timeseries",
+              "gridPos": {
+                "x": 6,
+                "y": 1,
+                "w": 6,
+                "h": 4
+              },
+              "description": "Seconds since the switch booted — a drop here is a reboot nobody announced.",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "time() - node_boot_time_seconds{job=\"switch\"}",
+                  "legendFormat": "{{instance}}"
+                }
+              ]
+            },
+            {
+              "id": 21,
+              "title": "CPU busy %",
+              "type": "timeseries",
+              "gridPos": {
+                "x": 12,
+                "y": 1,
+                "w": 12,
+                "h": 4
+              },
+              "description": "Derived from the idle counter; the switch CPU is small, so sustained >70% matters.",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{job=\"switch\",mode=\"idle\"}[5m])) * 100)",
+                  "legendFormat": "{{instance}}"
+                }
+              ]
+            },
+            {
+              "id": 22,
+              "title": "Load average",
+              "type": "timeseries",
+              "gridPos": {
+                "x": 0,
+                "y": 5,
+                "w": 12,
+                "h": 7
+              },
+              "description": "1/5/15-minute load. On a small MIPS/ARM switch this is mostly the exporter itself.",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "node_load1{job=\"switch\"}",
+                  "legendFormat": "1m"
+                },
+                {
+                  "refId": "B",
+                  "expr": "node_load5{job=\"switch\"}",
+                  "legendFormat": "5m"
+                },
+                {
+                  "refId": "C",
+                  "expr": "node_load15{job=\"switch\"}",
+                  "legendFormat": "15m"
+                }
+              ]
+            },
+            {
+              "id": 23,
+              "title": "Memory",
+              "type": "timeseries",
+              "gridPos": {
+                "x": 12,
+                "y": 5,
+                "w": 12,
+                "h": 7
+              },
+              "description": "Used memory. The exporter reports ~64 MiB available on this device; watch it, do not size anything by it.",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "bytes",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "node_memory_MemTotal_bytes{job=\"switch\"} - node_memory_MemAvailable_bytes{job=\"switch\"}",
+                  "legendFormat": "used"
+                },
+                {
+                  "refId": "B",
+                  "expr": "node_memory_MemAvailable_bytes{job=\"switch\"}",
+                  "legendFormat": "available"
+                }
+              ]
+            },
+            {
+              "id": 24,
+              "title": "Port traffic (bytes/s)",
+              "type": "timeseries",
+              "gridPos": {
+                "x": 0,
+                "y": 12,
+                "w": 12,
+                "h": 8
+              },
+              "description": "Per-port ingress. `lan1..lan8` are the DSA ports; `switch`/`switch.1` are the bridge, not a port.",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "Bps",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "rate(node_network_receive_bytes_total{job=\"switch\",device=~\"lan[1-8]\"}[5m])",
+                  "legendFormat": "rx {{device}}"
+                },
+                {
+                  "refId": "B",
+                  "expr": "rate(node_network_transmit_bytes_total{job=\"switch\",device=~\"lan[1-8]\"}[5m])",
+                  "legendFormat": "tx {{device}}"
+                }
+              ]
+            },
+            {
+              "id": 25,
+              "title": "Port link state",
+              "type": "timeseries",
+              "gridPos": {
+                "x": 12,
+                "y": 12,
+                "w": 12,
+                "h": 8
+              },
+              "description": "Which ports have carrier. A port that drops to 0 while a device is plugged in is the first thing to look at.",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "node_network_carrier{job=\"switch\",device=~\"lan[1-8]\"}",
+                  "legendFormat": "{{device}}"
+                }
+              ]
+            },
+            {
+              "id": 26,
+              "title": "Interface errors/drops",
+              "type": "timeseries",
+              "gridPos": {
+                "x": 0,
+                "y": 20,
+                "w": 12,
+                "h": 7
+              },
+              "description": "Non-zero here is physical or duplex: a bad cable, a bad port, or a mismatched link.",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "rate(node_network_receive_drop_total{job=\"switch\",device=~\"lan[1-8]\"}[5m])",
+                  "legendFormat": "rx drops {{device}}"
+                },
+                {
+                  "refId": "B",
+                  "expr": "rate(node_network_receive_errs_total{job=\"switch\",device=~\"lan[1-8]\"}[5m])",
+                  "legendFormat": "rx errs {{device}}"
+                }
+              ]
+            },
+            {
+              "id": 27,
+              "title": "Port speed (Mbit/s)",
+              "type": "timeseries",
+              "gridPos": {
+                "x": 12,
+                "y": 20,
+                "w": 12,
+                "h": 7
+              },
+              "description": "Negotiated link speed per port. This panel used to read node_thermal_zone_temp_celsius{job=\"switch\"}: the GS108Tv3 is fanless and its OpenWrt image exposes no thermal zone or hwmon sensor (verified 2026-11-24 - the switch's 492 node_* series contain none matching temp or thermal), so the panel could never fill. An empty panel is not honest, it is a lie about coverage; the measurement the switch does make goes here instead.",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "Mbits",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "node_network_speed_bytes{job=\"switch\"} * 8 / 1e6",
+                  "legendFormat": "{{device}}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 28,
+          "type": "row",
+          "title": "Cilium CNI",
+          "collapsed": true,
+          "gridPos": {
+            "x": 0,
+            "y": 47,
+            "w": 24,
+            "h": 1
+          },
+          "panels": [
+            {
+              "id": 29,
+              "type": "stat",
+              "title": "Cilium agents up",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 1,
+                "w": 6,
+                "h": 4
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(up{job=\"kubernetes-pods\",instance=~\".*:9962\"})",
+                  "instant": true
+                }
+              ],
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "colorMode": "value",
+                "graphMode": "area"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 3
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            },
+            {
+              "id": 30,
+              "type": "stat",
+              "title": "Ready endpoints",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "gridPos": {
+                "x": 6,
+                "y": 1,
+                "w": 6,
+                "h": 4
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(cilium_endpoint_state{endpoint_state=\"ready\"})",
+                  "instant": true
+                }
+              ],
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "colorMode": "value",
+                "graphMode": "area"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short"
+                },
+                "overrides": []
+              }
+            },
+            {
+              "id": 31,
+              "type": "stat",
+              "title": "Drops per minute",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 1,
+                "w": 6,
+                "h": 4
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(rate(cilium_drop_count_total[5m])) * 60",
+                  "instant": true
+                }
+              ],
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "colorMode": "value",
+                "graphMode": "area"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 1
+                      },
+                      {
+                        "color": "red",
+                        "value": 10
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            },
+            {
+              "id": 32,
+              "type": "stat",
+              "title": "Failing controllers",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "gridPos": {
+                "x": 18,
+                "y": 1,
+                "w": 6,
+                "h": 4
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(cilium_controllers_failing)",
+                  "instant": true
+                }
+              ],
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "colorMode": "value",
+                "graphMode": "area"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "red",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            },
+            {
+              "id": 33,
+              "type": "timeseries",
+              "title": "Forwarded packets per second",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 5,
+                "w": 12,
+                "h": 8
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(rate(cilium_forward_count_total[5m]))",
+                  "legendFormat": "forwarded"
+                }
+              ],
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "pps",
+                  "custom": {
+                    "drawStyle": "line",
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            },
+            {
+              "id": 34,
+              "type": "timeseries",
+              "title": "Drops by reason",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 5,
+                "w": 12,
+                "h": 8
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(rate(cilium_drop_count_total[5m])) by (reason)",
+                  "legendFormat": "{{reason}}"
+                }
+              ],
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "pps",
+                  "custom": {
+                    "drawStyle": "line",
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            },
+            {
+              "id": 35,
+              "type": "timeseries",
+              "title": "BPF map pressure",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 13,
+                "w": 24,
+                "h": 8
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "max(cilium_bpf_map_pressure) by (map_name)",
+                  "legendFormat": "{{map_name}}"
+                }
+              ],
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percentunit",
+                  "max": 1,
+                  "custom": {
+                    "drawStyle": "line",
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never"
+                  }
+                },
+                "overrides": []
+              }
+            },
+            {
+              "id": 36,
+              "type": "stat",
+              "title": "Errors and warnings, last hour",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 21,
+                "w": 24,
+                "h": 4
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(increase(cilium_errors_warnings_total[1h]))",
+                  "instant": true
+                }
+              ],
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "colorMode": "value",
+                "graphMode": "area"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 1
+                      },
+                      {
+                        "color": "red",
+                        "value": 10
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            }
+          ]
         }
-      ]
+      ],
+      "description": "WireGuard egress and device health, then the OPNsense router/DNS, then the LAN switch and the Cilium CNI (both collapsed). Consolidates the former Network, Network devices, Switch and Cilium dashboards. Switch panels key on instance/device under job=\"switch\" and never join on node."
     }

@@ -29,8 +29,6 @@ resources:
   - exporters/opnsense-api-secret.yaml
   - rules/alerting-easyshortlist.yaml
   - rules/alerting-network-devices.yaml
-  - dashboards/grafana-dashboard-network-devices.yaml
-  - dashboards/grafana-dashboard-switch.yaml
   - rules/alerting-workloads.yaml
   - rules/alerting.yaml
   - checks/evaluation-watchdog.yaml
@@ -42,17 +40,14 @@ resources:
   - exporters/blackbox-exporter.yaml
   - exporters/cloudflare-edge-exporter.yaml
   - exporters/etcd-metrics-proxy.yaml
+  - dashboards/grafana-dashboard-ai-host.yaml
   - dashboards/grafana-dashboard-alerts.yaml
-  - dashboards/grafana-dashboard-shortlist.yaml
-  - dashboards/grafana-dashboard-cilium.yaml
-  - dashboards/grafana-dashboard-containers.yaml
   - dashboards/grafana-dashboard-control-plane.yaml
   - dashboards/grafana-dashboard-edge.yaml
-  - dashboards/grafana-dashboard-longhorn.yaml
+  - dashboards/grafana-dashboard-llm.yaml
   - dashboards/grafana-dashboard-network.yaml
   - dashboards/grafana-dashboard-overview.yaml
-  - dashboards/grafana-dashboard-power.yaml
-  - dashboards/grafana-dashboard-slo.yaml
+  - dashboards/grafana-dashboard-shortlist.yaml
   - dashboards/grafana-dashboard-storage.yaml
   - checks/immich-login-watch.yaml
   - checks/forgejo-mirror-check.yaml

@@ -44,9 +44,9 @@ data:
             href: https://longhorn.bismigel.dev
             description: Storage
             icon: longhorn
-        - Cilium:
-            href: https://grafana.bismigel.dev/d/homelab-cilium/cilium
-            description: Cilium health, drops and BPF pressure
+        - Network & Cilium:
+            href: https://grafana.bismigel.dev/d/homelab-network/network
+            description: Perimeter, WireGuard, switch and Cilium health
             icon: kubernetes
         - Hermes:
             href: https://agent.bismigel.dev

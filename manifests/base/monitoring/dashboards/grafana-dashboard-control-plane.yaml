@@ -1,4 +1,7 @@
 # Managed by GitOps. Edit panels here; Grafana reloads them within 30s.
+#
+# etcd/API-server panels, plus a Platform Services row for CNPG Postgres,
+# External Secrets Operator and ArgoCD reconcile/sync metrics (all scraped).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,16 +11,17 @@ data:
   control-plane.json: |
     {
       "uid": "homelab-control-plane",
-      "title": "Homelab Control Plane",
+      "title": "Control Plane & Platform",
       "tags": [
         "homelab",
         "etcd",
-        "kubernetes"
+        "kubernetes",
+        "platform"
       ],
       "timezone": "browser",
       "graphTooltip": 1,
       "schemaVersion": 39,
-      "version": 4,
+      "version": 5,
       "refresh": "30s",
       "time": {
         "from": "now-24h",
@@ -43,14 +47,41 @@ data:
         ]
       },
       "editable": true,
+      "links": [
+        {
+          "asDropdown": true,
+          "icon": "external link",
+          "includeVars": false,
+          "keepTime": true,
+          "tags": [
+            "homelab"
+          ],
+          "targetBlank": false,
+          "title": "Homelab Dashboards",
+          "type": "dashboards"
+        }
+      ],
       "panels": [
         {
           "id": 1,
+          "type": "row",
+          "title": "etcd & API Server",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 2,
           "type": "stat",
           "title": "etcd members reporting",
           "gridPos": {
             "x": 0,
-            "y": 0,
+            "y": 1,
             "w": 6,
             "h": 4
           },
@@ -102,16 +133,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 2,
+          "id": 3,
           "type": "stat",
           "title": "Leader changes (24h)",
           "gridPos": {
             "x": 6,
-            "y": 0,
+            "y": 1,
             "w": 6,
             "h": 4
           },
@@ -163,16 +194,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 3,
+          "id": 4,
           "type": "stat",
           "title": "etcd DB of quota",
           "gridPos": {
             "x": 12,
-            "y": 0,
+            "y": 1,
             "w": 6,
             "h": 4
           },
@@ -224,16 +255,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 4,
+          "id": 5,
           "type": "stat",
           "title": "Scrape targets down",
           "gridPos": {
             "x": 18,
-            "y": 0,
+            "y": 1,
             "w": 6,
             "h": 4
           },
@@ -285,16 +316,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 5,
+          "id": 6,
           "type": "timeseries",
           "title": "etcd DB size vs quota",
           "gridPos": {
             "x": 0,
-            "y": 4,
+            "y": 5,
             "w": 12,
             "h": 8
           },
@@ -342,16 +373,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 6,
+          "id": 7,
           "type": "timeseries",
           "title": "WAL fsync p99",
           "gridPos": {
             "x": 12,
-            "y": 4,
+            "y": 5,
             "w": 12,
             "h": 8
           },
@@ -409,16 +440,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 7,
+          "id": 8,
           "type": "timeseries",
           "title": "Backend commit p99",
           "gridPos": {
             "x": 0,
-            "y": 12,
+            "y": 13,
             "w": 12,
             "h": 8
           },
@@ -476,16 +507,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 8,
+          "id": 9,
           "type": "timeseries",
           "title": "Peer round-trip p99",
           "gridPos": {
             "x": 12,
-            "y": 12,
+            "y": 13,
             "w": 12,
             "h": 8
           },
@@ -523,16 +554,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 9,
+          "id": 10,
           "type": "timeseries",
           "title": "Proposals",
           "gridPos": {
             "x": 0,
-            "y": 20,
+            "y": 21,
             "w": 24,
             "h": 8
           },
@@ -575,16 +606,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 10,
+          "id": 11,
           "type": "table",
           "title": "Node conditions",
           "gridPos": {
             "x": 0,
-            "y": 28,
+            "y": 29,
             "w": 24,
             "h": 8
           },
@@ -611,16 +642,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 11,
+          "id": 12,
           "type": "timeseries",
           "title": "API server storage size",
           "gridPos": {
             "x": 0,
-            "y": 36,
+            "y": 37,
             "w": 24,
             "h": 8
           },
@@ -658,8 +689,402 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
+        },
+        {
+          "id": 13,
+          "type": "row",
+          "title": "Platform Services — CNPG Postgres, ESO & ArgoCD",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 45,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 14,
+          "type": "stat",
+          "title": "CNPG Instances Up",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 46,
+            "w": 8,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(cnpg_collector_up)",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "auto",
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "orientation": "auto"
+          },
+          "description": "CloudNativePG collector instances reporting. One series per cluster member."
+        },
+        {
+          "id": 15,
+          "type": "stat",
+          "title": "ExternalSecrets Ready",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 46,
+            "w": 8,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "count(externalsecret_status_condition{condition=\"Ready\",status=\"True\"} == 1)",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "auto",
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "orientation": "auto"
+          },
+          "description": "ExternalSecrets whose Ready condition is True."
+        },
+        {
+          "id": 16,
+          "type": "stat",
+          "title": "ExternalSecrets Failing",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 46,
+            "w": 8,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "count(externalsecret_status_condition{condition=\"Ready\",status=\"False\"} == 1) or vector(0)",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": 0
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "auto",
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "orientation": "auto"
+          },
+          "description": "ExternalSecrets whose Ready condition is False. Zero is the healthy state."
+        },
+        {
+          "id": 17,
+          "type": "timeseries",
+          "title": "CNPG Connections",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 50,
+            "w": 12,
+            "h": 7
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (cluster) (cnpg_backends_total)",
+              "legendFormat": "Connections {{cluster}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "spanNulls": true
+              },
+              "min": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "Client backends per CNPG cluster."
+        },
+        {
+          "id": 18,
+          "type": "timeseries",
+          "title": "CNPG Database Size & WAL Archiver Failures",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 50,
+            "w": 12,
+            "h": 7
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (cluster, datname) (cnpg_pg_database_size_bytes)",
+              "legendFormat": "bytes"
+            },
+            {
+              "refId": "B",
+              "expr": "sum by (cluster) (increase(cnpg_pg_stat_archiver_failed_count[1h]))",
+              "legendFormat": "archiver failures {{cluster}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "spanNulls": true
+              },
+              "min": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "Database size per cluster/database (left axis) and WAL archiver failures over the last hour (count series, same axis)."
+        },
+        {
+          "id": 19,
+          "type": "timeseries",
+          "title": "ESO Sync Calls & Errors",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 57,
+            "w": 12,
+            "h": 7
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (name) (rate(externalsecret_sync_calls_total[$__rate_interval]))",
+              "legendFormat": "{{name}} sync/s"
+            },
+            {
+              "refId": "B",
+              "expr": "sum by (name) (increase(externalsecret_sync_calls_error[1h]))",
+              "legendFormat": "{{name}} errors"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "spanNulls": true
+              },
+              "min": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "External Secrets Operator sync rate per ExternalSecret, and errors over the last hour."
+        },
+        {
+          "id": 20,
+          "type": "timeseries",
+          "title": "ArgoCD Reconcile p95 & Syncs",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 57,
+            "w": 12,
+            "h": 7
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(argocd_app_reconcile_bucket[5m])))",
+              "legendFormat": "Reconcile p95 (s)"
+            },
+            {
+              "refId": "B",
+              "expr": "sum by (name, phase) (increase(argocd_app_sync_total[1h]))",
+              "legendFormat": "{{name}} {{phase}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "spanNulls": true
+              },
+              "min": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "ArgoCD application reconcile p95 duration and sync operations in the last hour."
         }
-      ]
+      ],
+      "description": "etcd and API server health first, then the platform services that are already scraped: CloudNativePG, External Secrets Operator and ArgoCD reconcile detail."
     }

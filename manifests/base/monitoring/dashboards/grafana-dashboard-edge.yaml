@@ -1,4 +1,6 @@
 # Managed by GitOps. Edit panels here; Grafana reloads them within 30s.
+#
+# Consolidates the former Edge (Cloudflare) and SLOs (blackbox) dashboards (2026-12).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,16 +10,17 @@ data:
   edge.json: |
     {
       "uid": "homelab-edge",
-      "title": "Homelab Edge (Cloudflare)",
+      "title": "Edge & Public SLOs",
       "tags": [
         "homelab",
         "cloudflare",
-        "edge"
+        "edge",
+        "slo"
       ],
       "timezone": "browser",
       "graphTooltip": 1,
       "schemaVersion": 39,
-      "version": 3,
+      "version": 5,
       "refresh": "1m",
       "time": {
         "from": "now-24h",
@@ -43,14 +46,350 @@ data:
         ]
       },
       "editable": true,
+      "links": [
+        {
+          "asDropdown": true,
+          "icon": "external link",
+          "includeVars": false,
+          "keepTime": true,
+          "tags": [
+            "homelab"
+          ],
+          "targetBlank": false,
+          "title": "Homelab Dashboards",
+          "type": "dashboards"
+        }
+      ],
       "panels": [
         {
           "id": 1,
+          "type": "row",
+          "title": "Public Availability & Error Budget (Blackbox SLOs)",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Public availability (7d)",
+          "gridPos": {
+            "x": 0,
+            "y": 1,
+            "w": 8,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "expr": "avg(slo:probe_success:ratio7d)",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "decimals": 3,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 0.995
+                  },
+                  {
+                    "color": "green",
+                    "value": 0.999
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Error budget remaining (7d)",
+          "gridPos": {
+            "x": 8,
+            "y": 1,
+            "w": 8,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "expr": "avg(slo:probe_success:budget_remaining7d)",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 0.25
+                  },
+                  {
+                    "color": "green",
+                    "value": 0.5
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Public probes down",
+          "gridPos": {
+            "x": 16,
+            "y": 1,
+            "w": 8,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "expr": "count(probe_success == 0) or vector(0)",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Availability by target (1h)",
+          "gridPos": {
+            "x": 0,
+            "y": 5,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "expr": "slo:probe_success:ratio1h",
+              "legendFormat": "{{instance}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0.9,
+              "max": 1,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 6,
+                "showPoints": "never"
+              }
+            }
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            }
+          }
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Availability by target (7d)",
+          "gridPos": {
+            "x": 12,
+            "y": 5,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "expr": "slo:probe_success:ratio7d",
+              "legendFormat": "{{instance}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0.98,
+              "max": 1,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 6,
+                "showPoints": "never"
+              }
+            }
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            }
+          }
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Probe duration",
+          "gridPos": {
+            "x": 0,
+            "y": 13,
+            "w": 24,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "expr": "probe_duration_seconds",
+              "legendFormat": "{{instance}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 6,
+                "showPoints": "never"
+              }
+            }
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            }
+          }
+        },
+        {
+          "id": 8,
+          "type": "row",
+          "title": "Cloudflare Tunnel, Zones & Certificates",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 21,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 9,
           "type": "stat",
           "title": "Tunnel",
           "gridPos": {
             "x": 0,
-            "y": 0,
+            "y": 22,
             "w": 4,
             "h": 4
           },
@@ -98,16 +437,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 2,
+          "id": 10,
           "type": "stat",
           "title": "Connectors",
           "gridPos": {
             "x": 4,
-            "y": 0,
+            "y": 22,
             "w": 4,
             "h": 4
           },
@@ -159,16 +498,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 3,
+          "id": 11,
           "type": "stat",
           "title": "Edge connections",
           "gridPos": {
             "x": 8,
-            "y": 0,
+            "y": 22,
             "w": 4,
             "h": 4
           },
@@ -200,16 +539,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 4,
+          "id": 12,
           "type": "stat",
           "title": "Zones active",
           "gridPos": {
             "x": 12,
-            "y": 0,
+            "y": 22,
             "w": 4,
             "h": 4
           },
@@ -257,16 +596,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 5,
+          "id": 13,
           "type": "stat",
           "title": "Access apps",
           "gridPos": {
             "x": 16,
-            "y": 0,
+            "y": 22,
             "w": 8,
             "h": 4
           },
@@ -298,16 +637,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 8,
+          "id": 14,
           "type": "timeseries",
           "title": "Edge connections by colo",
           "gridPos": {
             "x": 0,
-            "y": 4,
+            "y": 26,
             "w": 24,
             "h": 8
           },
@@ -344,16 +683,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 9,
+          "id": 15,
           "type": "table",
           "title": "Zones",
           "gridPos": {
             "x": 0,
-            "y": 12,
+            "y": 34,
             "w": 24,
             "h": 8
           },
@@ -380,16 +719,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 10,
+          "id": 16,
           "type": "table",
           "title": "DNS records per zone",
           "gridPos": {
             "x": 0,
-            "y": 20,
+            "y": 42,
             "w": 24,
             "h": 8
           },
@@ -416,16 +755,16 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
-          "id": 11,
+          "id": 17,
           "type": "table",
           "title": "Certificates",
           "gridPos": {
             "x": 0,
-            "y": 28,
+            "y": 50,
             "w": 24,
             "h": 8
           },
@@ -452,198 +791,213 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "id": 14,
-          "type": "stat",
-          "title": "Pageviews (24h)",
-          "gridPos": {
-            "x": 0,
-            "y": 36,
-            "w": 8,
-            "h": 4
-          },
-          "targets": [
-            {
-              "expr": "sum(cloudflare_rum_pageviews_24h) or vector(0)",
-              "refId": "A"
-            }
-          ],
-          "description": "Cloudflare Web Analytics pageviews for the current UTC day.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short"
-            }
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "justifyMode": "auto",
-            "textMode": "auto",
-            "orientation": "auto"
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "id": 15,
-          "type": "stat",
-          "title": "Visits (24h)",
-          "gridPos": {
-            "x": 8,
-            "y": 36,
-            "w": 8,
-            "h": 4
-          },
-          "targets": [
-            {
-              "expr": "sum(cloudflare_rum_visits_24h) or vector(0)",
-              "refId": "A"
-            }
-          ],
-          "description": "Distinct visits (RUM session approximation) for the current UTC day.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short"
-            }
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "justifyMode": "auto",
-            "textMode": "auto",
-            "orientation": "auto"
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "id": 16,
-          "type": "stat",
-          "title": "Sites reporting",
-          "gridPos": {
-            "x": 16,
-            "y": 36,
-            "w": 8,
-            "h": 4
-          },
-          "targets": [
-            {
-              "expr": "count(cloudflare_rum_site_info) or vector(0)",
-              "refId": "A"
-            }
-          ],
-          "description": "Web Analytics properties. auto-install means Cloudflare injects the beacon at the edge.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "green",
-                    "value": 3
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              }
-            }
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "justifyMode": "auto",
-            "textMode": "auto",
-            "orientation": "auto"
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           }
         },
         {
           "id": 18,
-          "type": "timeseries",
-          "title": "Pageviews by site (7d)",
+          "type": "row",
+          "title": "Web Analytics (Cloudflare RUM)",
+          "collapsed": true,
           "gridPos": {
             "x": 0,
-            "y": 40,
+            "y": 58,
             "w": 24,
-            "h": 8
+            "h": 1
           },
-          "targets": [
+          "panels": [
             {
-              "expr": "cloudflare_rum_pageviews_window",
-              "refId": "A",
-              "legendFormat": "{{zone}} pageviews"
-            },
-            {
-              "expr": "cloudflare_rum_visits_window",
-              "refId": "B",
-              "legendFormat": "{{zone}} visits"
-            }
-          ],
-          "description": "Rolling 7-day totals per property, refreshed every minute.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 8,
-                "showPoints": "never",
-                "spanNulls": true
+              "id": 19,
+              "type": "stat",
+              "title": "Pageviews (24h)",
+              "gridPos": {
+                "x": 0,
+                "y": 1,
+                "w": 8,
+                "h": 4
               },
-              "min": 0
-            }
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "calcs": []
+              "targets": [
+                {
+                  "expr": "sum(cloudflare_rum_pageviews_24h) or vector(0)",
+                  "refId": "A"
+                }
+              ],
+              "description": "Cloudflare Web Analytics pageviews for the current UTC day.",
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short"
+                }
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "orientation": "auto"
+              },
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
             },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
+            {
+              "id": 20,
+              "type": "stat",
+              "title": "Visits (24h)",
+              "gridPos": {
+                "x": 8,
+                "y": 1,
+                "w": 8,
+                "h": 4
+              },
+              "targets": [
+                {
+                  "expr": "sum(cloudflare_rum_visits_24h) or vector(0)",
+                  "refId": "A"
+                }
+              ],
+              "description": "Distinct visits (RUM session approximation) for the current UTC day.",
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short"
+                }
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "orientation": "auto"
+              },
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "id": 21,
+              "type": "stat",
+              "title": "Sites reporting",
+              "gridPos": {
+                "x": 16,
+                "y": 1,
+                "w": 8,
+                "h": 4
+              },
+              "targets": [
+                {
+                  "expr": "count(cloudflare_rum_site_info) or vector(0)",
+                  "refId": "A"
+                }
+              ],
+              "description": "Web Analytics properties. auto-install means Cloudflare injects the beacon at the edge.",
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 3
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                }
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "orientation": "auto"
+              },
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "id": 22,
+              "type": "timeseries",
+              "title": "Pageviews by site (7d)",
+              "gridPos": {
+                "x": 0,
+                "y": 5,
+                "w": 24,
+                "h": 8
+              },
+              "targets": [
+                {
+                  "expr": "cloudflare_rum_pageviews_window",
+                  "refId": "A",
+                  "legendFormat": "{{zone}} pageviews"
+                },
+                {
+                  "expr": "cloudflare_rum_visits_window",
+                  "refId": "B",
+                  "legendFormat": "{{zone}} visits"
+                }
+              ],
+              "description": "Rolling 7-day totals per property, refreshed every minute.",
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "custom": {
+                    "lineWidth": 1,
+                    "fillOpacity": 8,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "min": 0
+                }
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": []
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
             }
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
+          ]
         }
-      ]
+      ],
+      "description": "Public availability and error budget from the blackbox probes, then the Cloudflare tunnel/zones/certificates, then Web Analytics (collapsed). Consolidates the former Edge (Cloudflare) and SLOs dashboards."
     }

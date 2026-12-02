@@ -47,6 +47,20 @@ data:
         ]
       },
       "editable": true,
+      "links": [
+        {
+          "asDropdown": true,
+          "icon": "external link",
+          "includeVars": false,
+          "keepTime": true,
+          "tags": [
+            "homelab"
+          ],
+          "targetBlank": false,
+          "title": "Homelab Dashboards",
+          "type": "dashboards"
+        }
+      ],
       "panels": [
         {
           "id": 1,
@@ -55,7 +69,7 @@ data:
           "description": "Alerts vmalert reports as firing right now.",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 0,
@@ -115,7 +129,7 @@ data:
           "description": "Past their expression, still inside `for:` - they have not fired yet.",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 6,
@@ -175,7 +189,7 @@ data:
           "description": "Alerts that fired at some point in the last 24h and have not fired in the last 5 minutes.",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 12,
@@ -231,7 +245,7 @@ data:
           "description": "Every alert series that fired at least once in the window, still firing or not.",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 18,
@@ -287,7 +301,7 @@ data:
           "description": "Active alerts, labels as vmalert reports them (VictoriaMetrics stores ALERTS, not the annotations).",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 0,
@@ -397,7 +411,7 @@ data:
           "description": "Fired in the last 24h, quiet for at least 5 minutes. The label set identifies the alert; the row value is the number of firing samples in the window.",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 12,
@@ -507,7 +521,7 @@ data:
           "description": "Count of alert series per state, sampled every 30s. A drop to zero after a plateau is a recovery.",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "gridPos": {
             "x": 0,
@@ -584,14 +598,14 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "targets": [
             {
               "refId": "F",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "expr": "max by (alertname, group) (vmalert_alerts_firing)",
               "instant": true,
@@ -602,7 +616,7 @@ data:
               "refId": "P",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "expr": "max by (alertname, group) (vmalert_alerts_pending)",
               "instant": true,
@@ -801,14 +815,14 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "targets": [
             {
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "expr": "count(sum by (alertname) (rate(vmalert_alerting_rules_errors_total[10m])) > 0) or vector(0)",
               "instant": true,
@@ -861,14 +875,14 @@ data:
           },
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "metrics"
           },
           "targets": [
             {
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "metrics"
               },
               "expr": "sum(rate(vmalert_alerts_send_errors_total[10m])) > 0 or vector(0)",
               "instant": true,
