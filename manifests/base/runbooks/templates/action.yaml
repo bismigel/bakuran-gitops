@@ -41,6 +41,9 @@ spec:
         - - name: deployment-replicas-unavailable
             when: '"{{workflow.parameters.action}}" == "deployment-replicas-unavailable"'
             template: run-deployment-replicas-unavailable
+        - - name: easyshortlist-lane-closed
+            when: '"{{workflow.parameters.action}}" == "easyshortlist-lane-closed"'
+            template: run-easyshortlist-lane-closed
         - - name: easyshortlist-leak-block
             when: '"{{workflow.parameters.action}}" == "easyshortlist-leak-block"'
             template: run-easyshortlist-leak-block
@@ -128,6 +131,26 @@ spec:
           kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -15
           
           printf '\nverdict: %s\n' 'Unschedulable pods name a resource (cpu, memory, a nodeSelector with no matching node); ImagePullBackOff names the registry or the pull secret; CrashLoopBackOff needs the pod log rather than the event. The event text decides which of those it is.'
+          ) 2>&1 | { mkdir -p /tmp && tee /tmp/verdict.txt; }
+      outputs:
+        parameters:
+          - name: verdict
+            valueFrom:
+              path: /tmp/verdict.txt
+
+    # easyshortlist-lane-closed - A screening fell back to a metered model because the local lane did not answer
+    - name: run-easyshortlist-lane-closed
+      script:
+        image: registry.bismigel.dev/ops-run@sha256:6022b133b68a966c7a73be56604eb3dbc5441638d35b205848c13cc215ed4cfb
+        command: [/bin/sh]
+        source: |
+          (
+          lane status
+          kubectl -n inference get deploy -o custom-columns=NAME:.metadata.name,READY:.status.readyReplicas,CFG:.metadata.generation
+          kubectl -n inference get pods -o wide --no-headers | grep -E 'llm-|strata'
+          kubectl -n monitoring get --raw '/api/v1/namespaces/monitoring/services/victoriametrics:8428/proxy/api/v1/query?query=sum%20by%20(class)%20(increase(easyshortlist_llm_fallback_total%5B6h%5D))' | jq -r '.data.result[] | (.metric.class + " " + .value[1])'
+          
+          printf '\nverdict: %s\n' '`lane status` is the authority: one model holds the 20 GB card, so the alias the shortlist uses (`bakuran-gemma4-26b`) answers only while `llm-gemma4` is the ready one. If another lane is ready, someone switched it (a worker run with `--evict-lane`, a benchmark, or a hand switch) and the shortlist has been on the fallback since that time. Compare the fallback increase over 6h against the switch time. A READY of `<none>` everywhere means the GPU is idle: no lane was started, or a switch failed after closing the Services.'
           ) 2>&1 | { mkdir -p /tmp && tee /tmp/verdict.txt; }
       outputs:
         parameters:
