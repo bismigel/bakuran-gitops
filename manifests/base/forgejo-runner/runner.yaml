@@ -186,8 +186,19 @@ spec:
               # baked-in index, so `apk add` alone reports "no such package" for packages that exist (python3,
               # py3-yaml, yamllint, postgresql16) and never recovers, because add does not refresh the index. A
               # fresh index fetch is what actually makes the packages resolvable.
+              #
+              # pgvector is here for the DB suite, not for production: a migration needs `CREATE EXTENSION vector`,
+              # which is not a trusted extension, so the extension's files have to exist in the server's own
+              # sharedir and only a superuser can install it — a CI container can be that superuser, it just cannot
+              # supply the files. Alpine packages no per-major pgvector: community carries exactly one,
+              # `postgresql-pgvector`, and it tracks the branch default, which on this image (Alpine 3.24) is
+              # `postgresql18` — measured 2026-12-04 with `apk add --simulate postgresql-pgvector` in a live runner
+              # (it pulls postgresql18-client, postgresql18 and postgresql-pgvector). There is no
+              # `postgresql16-pgvector` in v3.23, v3.24 or edge (checked against each branch's APKINDEX), so PG16
+              # stays for everything that already uses it and PG18 comes in beside it: a job that installs the
+              # extension takes its binaries from /usr/lib/postgresql/18/bin, not /usr/lib/postgresql/16/bin.
               n=0
-              until apk update >/dev/null 2>&1 && apk add --no-cache python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark postgresql16 >/dev/null; do
+              until apk update >/dev/null 2>&1 && apk add --no-cache python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark postgresql16 postgresql-pgvector >/dev/null; do
                 n=$((n+1))
                 if [ "$n" -ge 6 ]; then
                   echo "apk add failed after $n attempts; refusing to run a runner without its tools" >&2
