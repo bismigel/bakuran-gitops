@@ -187,6 +187,8 @@ spec:
               # py3-yaml, yamllint, postgresql16) and never recovers, because add does not refresh the index. A
               # fresh index fetch is what actually makes the packages resolvable.
               #
+              # `age` is for the backup/restore canary: without it that step skipped itself on every run, and a
+              # skipped canary reads as a passing one in the job list. One package, no wrapper.
               # pgvector is here for the DB suite, not for production: a migration needs `CREATE EXTENSION vector`,
               # which is not a trusted extension, so the extension's files have to exist in the server's own
               # sharedir and only a superuser can install it — a CI container can be that superuser, it just cannot
@@ -198,7 +200,7 @@ spec:
               # stays for everything that already uses it and PG18 comes in beside it: a job that installs the
               # extension takes its binaries from /usr/lib/postgresql/18/bin, not /usr/lib/postgresql/16/bin.
               n=0
-              until apk update >/dev/null 2>&1 && apk add --no-cache python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark postgresql16 postgresql-pgvector >/dev/null; do
+              until apk update >/dev/null 2>&1 && apk add --no-cache python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark postgresql16 postgresql-pgvector age >/dev/null; do
                 n=$((n+1))
                 if [ "$n" -ge 6 ]; then
                   echo "apk add failed after $n attempts; refusing to run a runner without its tools" >&2
