@@ -97,8 +97,14 @@ data:
           - sources: [{from: connection}]
       memory_limiter:
         check_interval: 2s
-        limit_percentage: 70
-        spike_limit_percentage: 20
+        # Absolute MiB, not a percentage. `limit_percentage` is a share of the *visible* memory, and on a node
+        # whose cgroup limit is 512Mi but whose /proc/meminfo reports ~30G, 70% is ~21G: the limiter never fires,
+        # the collector grows and the kernel OOMKills it. Measured on calamansi-intel (the media node, highest log
+        # volume): 9 restarts, last exit OOMKilled(137) at 2026-12-06T01:44Z, 151Mi steady state just before.
+        # 512Mi soft / 128Mi spike leaves headroom under the 768Mi container limit, so the limiter sheds load
+        # instead of the node killing the collector and taking the log stream with it.
+        limit_mib: 512
+        spike_limit_mib: 128
       resource:
         attributes:
           - {key: cluster, value: bakuran, action: upsert}
@@ -159,7 +165,9 @@ spec:
             - {name: varlibdockercontainers, mountPath: /var/lib/docker/containers, readOnly: true}
           resources:
             requests: {cpu: 50m, memory: 128Mi}
-            limits: {memory: 512Mi}
+            # 512Mi was below what this node's log volume needs once the limiter was honoured: the container was
+            # OOMKilled 9 times in 11 days. 768Mi = 512Mi soft limit + 128Mi spike + runtime headroom.
+            limits: {memory: 768Mi}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: ["ALL"]}
