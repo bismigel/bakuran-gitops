@@ -164,6 +164,14 @@ spec:
                     # EasyShortlist used to be excluded because it had no mirror and counting it as stale kept the whole monitoring
                     # Application Degraded. It now has a GitHub push mirror read by ArgoCD (ADR 0021), so a silent one is a real outage and
                     # it is checked like every other repository.
+                    #
+                    # EXCLUSIONS, with the reason inline, because an exclusion list without reasons is how a monitor rots:
+                    #   shortlist-screening-model - model research (fine-tuning code + synthetic data), deliberately not published. The
+                    #   owner decided on 2026-12-06 that it stays Forgejo-only: it is not shipped code, GitHub is not on its deploy path,
+                    #   and publishing it would put training experiments next to the private product repo (jiffley/shortlist). It is the
+                    #   ONE repo without a mirror, and it is excluded by name rather than by pattern so it cannot hide others. Revisit if
+                    #   the trained weights are ever published - then it needs a mirror and this line must go.
+                    EXCLUDED_REPOS="shortlist-screening-model"
                     repos=$(curl -sf -m 20 -H "Authorization: token $TOKEN" "$BASE/repos/search?limit=100" \
                       | tr ',' '\n' | grep -o '"full_name":"[^"]*/[^"]*"' | cut -d'"' -f4 | cut -d/ -f2 | sort -u)
 
@@ -174,6 +182,12 @@ spec:
                     fi
 
                     for r in $repos; do
+                      case " $EXCLUDED_REPOS " in
+                        *" $r "*)
+                          echo "EXCLUDED $r: no mirror by decision (see the exclusion comment above)"
+                          continue
+                          ;;
+                      esac
                       repo_json=$(curl -sf -m 20 -H "Authorization: token $TOKEN" "$BASE/repos/bismigel/$r")
                       push_json=$(curl -sf -m 20 -H "Authorization: token $TOKEN" "$BASE/repos/bismigel/$r/push_mirrors")
                       checked=$((checked+1))
