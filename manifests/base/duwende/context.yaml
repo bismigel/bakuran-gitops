@@ -584,10 +584,16 @@ data:
       - Ollama has **no authentication**: keep the allow source-scoped to `.20.50`. Never widen it to
         the subnet, and do not add a router rule for it.
       - **The same machine also serves the shortlist's local LLM lane** (2026-12-05): llama.cpp on
-        `:8000`, model id `gemma-4-26b` (gemma-4-26B-A4B UD-IQ3_XXS, 10.63 GiB fully resident on the
-        RX 6750 XT, `-c 32768`, one slot, Vulkan, no ROCm), as the systemd unit `llama-gemma.service`
-        running as `halaman`; API key in `/home/halaman/.config/llama/gemma-api-key` (mode 0600, 64 hex)
-        and supplied with `--api-key-file`.
+        `:8000`, one slot, Vulkan (no ROCm), as a systemd unit running as `halaman`; API key in
+        `/home/halaman/.config/llama/gemma-api-key` (mode 0600, 64 hex) supplied with `--api-key-file`.
+        - **Hardware changed under it on 2026-12-06**: the RX 6750 XT (12 GB) was replaced by an
+          **RX 7900 XTX (24 GB)**, and the lane was being re-served with a Qwen4 model instead of
+          gemma-4-26b. Owner-reported, **not yet measured** - the server was not listening when checked
+          (below), so model id, quant, context and throughput on the new card are unknown until it is up.
+          Everything the first measurement established still holds as *history*: gemma-4-26B-A4B
+          UD-IQ3_XXS was 10.63 GiB fully resident on the 6750 XT, `-c 32768`, 966 tok/s prefill and
+          71 tok/s decode with the desktop idle (22-25 with a browser open), and `-lm none` was required
+          or the first calls after a load ran at half speed.
         - **Addresses are DHCP, not reserved**: wired `192.168.10.151` (`eno1`) and Wi-Fi
           `192.168.20.51`, MAC `d8:5e:d3:8d:51:d2`. The gateway alias `bakuran-gemma4-26b` on `.85`
           points at `http://192.168.10.151:8000/v1`; `bakuran-gemma4-26b-vk` is the same host under its
@@ -602,11 +608,17 @@ data:
           tok/s decode** with a browser and Steam open (the model fits with 90–160 MiB to spare, so the
           desktop's VRAM decides the speed). `-lm none` is required or the first calls after a load
           decode at half speed.
-        - **Offline as of 2026-12-06 04:50**: neither address answers (`ping` fails from
-          `192.168.10.85` and from the VLAN-20 workstation, and no host on either /24 accepts `:8000`).
-          The production alias therefore fails closed only after its timeout, and a screening on that
-          lane falls back to the metered one. Verified with `ping -c1 -W1 192.168.10.151` and a
-          `/dev/tcp` sweep; the lane alias itself was verified with `curl https://llm.lan/v1/chat/completions`.
+        - **State at 2026-12-06 05:10, measured**: the Wi-Fi address `192.168.20.51` **answers ICMP and
+          refuses `:8000`** (connect in 93 ms -> `ECONNREFUSED`), i.e. the host is up and the firewall is
+          permissive but nothing is listening on the port. `192.168.10.151` does not answer ICMP at all
+          (wired NIC down or a new lease), and no host on `192.168.10.0/24` accepts `:8000` at all
+          (`/dev/tcp` sweep from `.85`). Port 22 is rejected with `EHOSTUNREACH` in 1 ms, which is the
+          nftables rule doing its job - that contrast (refused vs rejected) is how to tell "server down"
+          from "firewall" in one probe.
+        - The production alias `bakuran-gemma4-26b` still points at the wired address, so with the
+          server down a screening waits out its timeout and then falls back to the metered lane. Until
+          the host has a **reserved** address that is up, the alias has a single point of failure that
+          looks like slowness rather than an outage.
       - **No alert covers this, deliberately.** The cluster is on VLAN 10 and cannot route to VLAN 20,
         VictoriaMetrics' API is ClusterIP-only, and the only host that can see this machine is the Wi-Fi
         workstation — so a probe would be a cron on a machine that sleeps, which reports "down" every
