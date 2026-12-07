@@ -62,7 +62,9 @@ data:
     5. **`docs/reference/known-issues.md`**, what's broken now; its history is in `docs/records/incidents/`.
     6. **`PLAN.md`**, what is planned — generated from the ticket store, never hand-written.
     7. **`docs/reference/hardening.md`**, current security posture, what is applied/deferred, and ops commands.
-    8. **Ops runbook (web):** <https://runbook.bismigel.dev/> — the sanitized, Access-gated
+    8. **`docs/reference/ai-platform.md`**, the AI platform's design: the alias catalog, the hardware each card serves, the
+       SLOs, and the phasing plan.
+    9. **Ops runbook (web):** <https://runbook.bismigel.dev/> — the sanitized, Access-gated
        procedures page (source: `bismigel-site/org/projects/runbook.org`; the public
        `bismigel.dev` host 404s it).
     
@@ -552,7 +554,7 @@ data:
     
     # Inventory: hosts, ports, services, endpoints
     
-    > Local-only. Last updated: **2026-11-27** (the local LLM's address and firewall, below).
+    > Local-only. Last updated: **2026-12-06** (the llama.cpp lane on the 6750 XT host, and its outage).
     
     ## Network
     - LAN `192.168.10.0/24`, gateway `192.168.10.1` (**`gw-opnsense`**, the OPNsense box —
@@ -583,6 +585,88 @@ data:
         still answered. **Port 22 is closed**, so a change here needs the console.
       - Ollama has **no authentication**: keep the allow source-scoped to `.20.50`. Never widen it to
         the subnet, and do not add a router rule for it.
+      - **The same machine also serves the shortlist's local LLM lane** (2026-12-05): llama.cpp on
+        `:8000`, one slot, Vulkan (no ROCm), as a systemd unit running as `halaman`; API key in
+        `/home/halaman/.config/llama/gemma-api-key` (mode 0600, 64 hex) supplied with `--api-key-file`.
+        - **Hardware and model replaced on 2026-12-06**: the RX 6750 XT (12 GB) became an
+          **RX 7900 XTX (24 GB, RADV Vulkan)**, and gemma-4-26b became **Qwen4-35B-A3B**. Measured on
+          the host, 2026-12-06 05:2x:
+            service   `qwen4-llama.service`, `/home/halaman/src/llama.cpp-qwen4/build/bin/llama-server`
+            weights   `Qwen4-35B-A3B-UD-IQ4_XS`, ftype `IQ4_XS - 4.25 bpw`, 32.0 GB file
+            flags     `-c 131072 -np 1 -ngl 99 -ncmoe 0 -ctk q8_0 -ctv q8_0 --load-mode mmap
+                       --lazy-mode on -ot per_layer_token_embd=CPU --spec-type draft-mtp
+                       --spec-draft-n-max 2 -fa on -b 2048 -ub 512 --port 8001`
+            alias     `qwen4-35b-a3b` (it is **not** gemma any more, so a `bakuran-gemma4-26b` alias
+                       pointing here would mislabel the model)
+            port      **8001**, not 8000; `--api-key-file /home/halaman/.config/llama/qwen4-api-key`
+                      (mode 0600, 64 hex) - a different key from the gemma one, which now returns 401
+            VRAM      22.5 of 24.0 GiB in use
+            measured  real shape (3 930 in / 1 100 out): **wall 7.9 s, prefill 3 129 tok/s,
+                      decode 166.0 tok/s**, 131 072 ctx, one slot. For comparison the A4500 does
+                      93.5 tok/s on the same model at 32 k and the 6750 XT did 71 tok/s on gemma.
+          So the card swap is a **1.8x decode and a 131 k context on the same model**, i.e. it is now the
+          fastest local lane in the estate and the A4500's qwen4 no longer needs to be the default.
+        - **Addresses are DHCP, not reserved**: wired `192.168.10.151` (`eno1`) and Wi-Fi
+          `192.168.20.51`, MAC `d8:5e:d3:8d:51:d2`. **Reserve one of the two in Kea** (pool is
+          `.150–.240`) or every consumer breaks when the lease moves — that is not hypothetical, see the
+          next bullet. Since 2026-12-07 the gateway's only alias onto this host is `bakuran-qwen4-xtx`
+          (`http://192.168.10.151:8000/v1`); the two `bakuran-gemma4-26b*` aliases point at the A4500's
+          `llm-gemma4` lane instead, because this host no longer serves gemma at all.
+        - Reaching it needs the host's own nftables rule: the box is default-deny and rejects every
+          TCP port with `icmp-host-prohibited` (ICMP is answered, which is what makes a dead port look
+          like a routing problem). On 2026-12-05 an allow was added for `tcp dport 8000` from
+          `192.168.10.0/24` and `192.168.20.0/24` only; port 22 stays closed, so changes here need the
+          console.
+        - Measured throughput: **966 tok/s prefill, 71 tok/s decode** with the desktop idle, **22–25
+          tok/s decode** with a browser and Steam open (the model fits with 90–160 MiB to spare, so the
+          desktop's VRAM decides the speed). `-lm none` is required or the first calls after a load
+          decode at half speed.
+        - **Reachable from the cluster since 2026-12-06, and the reason it was not is worth keeping.** The
+          server moved to **port 8001** with its own key (`qwen4-api-key`, not the gemma one) and the model
+          became **Qwen4-35B-A3B UD-IQ4_XS** at **131 072** context, one slot; `/props` answers `n_ctx
+          131072`, `total_slots 1`. The Wi-Fi address `192.168.20.51` is the only path (`eno1` still has
+          `carrier=0`).
+          The outage was **not** a cable, a route or the firewall: the host runs ProtonVPN, whose WireGuard
+          table carries `default dev proton0` plus a policy rule matching every route without the VPN
+          fwmark - including `192.168.10.0/24`. Requests from the cluster arrived and were accepted; the
+          reply went into the tunnel, so the connection never completed. From the workstation (same VLAN,
+          no mark needed) the lane answered normally, which is why it read as a routing fault from outside.
+          Fix, persisted as `lan-split-rule.service` (oneshot, enabled):
+          `ip rule add to 192.168.10.0/24 lookup main priority 100`.
+          **Diagnose this by `ip rule` and `ip route get <cluster-host>` on the host**, not by probing from
+          the cluster: a host whose return route depends on a VPN client accepts traffic and answers it
+          into the tunnel.
+        - **2026-12-07: the engine is Radiance, not llama.cpp, and the model is a new quant.** Everything
+          above about `qwen4-llama.service`, port 8001 and `--api-key-file` is superseded by this:
+            unit      `radiance.service` (Arch, user `halaman`, `Conflicts=qwen4-llama.service`, so only
+                      one of the two may hold the card), `Restart=on-failure`, `LimitMEMLOCK=12G` to pin
+                      the 19 GiB PLE table
+            start     `/usr/local/bin/radiance-serve`, a shell wrapper that exports `RADIANCE_API_KEY`
+                      from `/home/halaman/.config/radiance/api-key` and execs
+                      `build/bin/radiance --config /home/halaman/radiance/radiance.yaml`
+            config    `server: port 8000, api-key-env RADIANCE_API_KEY`; one model
+                      `qwen4-35b-a3b-iq4r-v4` = `/mnt/win-ssd/LLM/qwen4-35b-a3b-iq4r-v4-davetha.rad`,
+                      `kv-cache-dtype i8`, `max-model-len 65536`, `max-num-seqs 8`, `placement all_vram`
+            /props    `radiance 2.6.0`, `n_ctx 65536`, `total_slots 8`, vision+video on, audio off
+            model id  the **exact** id is required: `qwen4-35b-a3b` answers
+                      `404 no model '…' is served here (serving: qwen4-35b-a3b-iq4r-v4)`
+            measured  real shape (4 123 in / 377 out, 2026-12-07): **wall 2.5 s, TTFT 1.4 s
+                      (prefill ~2 970 tok/s), decode ~346 tok/s**, tool calls honoured. Against the
+                      old IQ4_XS engine's 166 tok/s decode that is **2.1x decode**; prefill is slightly
+                      lower (2 970 vs 3 129) and the context is halved per slot (65 536 x 8 slots
+                      instead of 131 072 x 1), which is a better trade for concurrent clients.
+          The gateway wiring that goes with it: secret `gaming-pc` (`key`) -> env `GAMING_API_KEY`, and
+          `bakuran-qwen4-xtx` sends `model: openai/qwen4-35b-a3b-iq4r-v4` at `http://192.168.10.151:8000/v1`.
+          **`/health` is the only route that needs no key**, and it names what is resident:
+          `{"status":"ok","models":{"qwen4-35b-a3b-iq4r-v4":"resident"}}` — use it as the canary before
+          blaming a key.
+          A fast full-range port scan of this host **lies**: it reported "no open ports" while 8000 was
+          answering milliseconds earlier, because the default-deny nftables throttles a sweep. Probe
+          named ports, or scan slowly.
+        - The production alias `bakuran-gemma4-26b` still points at the wired address, so with the
+          server down a screening waits out its timeout and then falls back to the metered lane. Until
+          the host has a **reserved** address that is up, the alias has a single point of failure that
+          looks like slowness rather than an outage.
       - **No alert covers this, deliberately.** The cluster is on VLAN 10 and cannot route to VLAN 20,
         VictoriaMetrics' API is ClusterIP-only, and the only host that can see this machine is the Wi-Fi
         workstation — so a probe would be a cron on a machine that sleeps, which reports "down" every
