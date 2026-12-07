@@ -131,8 +131,13 @@ spec:
             requests:
               cpu: 10m
               memory: 32Mi
+            # 128Mi, not 64: kube-vip's steady state on this cluster is 60-61 MiB, so a 64Mi limit sat at 94% and
+            # `ContainerMemoryNearLimit` fired permanently on two of three nodes (2026-12-07). The alert was right and
+            # the number was wrong: an OOMKilled VIP holder is how a lease flaps, and a flapping lease is how the VIP
+            # ends up pointing at a node that no longer answers (the 2026-11-29 incident). Headroom here is cheaper
+            # than teaching everyone to ignore the alert.
             limits:
-              memory: 64Mi
+              memory: 128Mi
         # orphan-guard: the address this pod's node is holding, removed again when
         # kube-vip is no longer running to hold it.
         #
