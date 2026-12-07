@@ -665,6 +665,22 @@ data:
           A fast full-range port scan of this host **lies**: it reported "no open ports" while 8000 was
           answering milliseconds earlier, because the default-deny nftables throttles a sweep. Probe
           named ports, or scan slowly.
+    
+        - **2026-12-07: 65 536 is the declared context, but a COLD request tops out near 14 600 tokens.** Measured on the
+          live server, cold = no prefix cache (`cache 0` in its log):
+            prompt 14 617 tok  ok, 0.2 s idle / 5.1 s under load (reproduced twice)
+            prompt 15 027 tok  HTTP **400 after 30.1 s** (twice)
+            prompt 16 030 tok  HTTP 400 after 30.1 s, and the same for ~16 k of non-repetitive text
+            prompt 44 253 / 46 882 / 48 059 tok  ok, when the prefix cache covered 40 960-43 008 of it
+          So warm conversation context is fine and a cold long document is not. The refusal is **400, not 429/503, with no
+          context-length message**, which every client will classify as a permanent bad request and will not fall back on.
+          Likely cause, not proven: `max-num-batched-tokens` is **not set** in `radiance.yaml` and defaults to **8192**
+          (`docs/GUIDE.md`), an eighth of the context, so a big cold prefill is chunked and starved behind the 8 decoding
+          sequences until the 30 s wall. The obvious knob (16 384-32 768) is **blocked by VRAM**: the card sits at
+          **24 142 of 24 560 MiB = 418 MiB free**, under the estate's 1 GB floor. The honest sequence is `max-num-seqs: 8 -> 4`
+          to free KV, then raise `max-num-batched-tokens`, then re-measure a cold 30 k prompt. Quiet window only: a restart
+          drops live requests, and orchestra workers were running 44-48 k warm prompts on it. Until then **tell clients
+          12 000 tokens per cold call**, not 65 536.
         - The production alias `bakuran-gemma4-26b` still points at the wired address, so with the
           server down a screening waits out its timeout and then falls back to the metered lane. Until
           the host has a **reserved** address that is up, the alias has a single point of failure that
