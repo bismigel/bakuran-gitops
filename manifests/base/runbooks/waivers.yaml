@@ -127,8 +127,16 @@ group:
   - EasyShortlistLLMOutputTokensJumped
   - EasyShortlistLLMLatency
   - EasyShortlistLaneCanaryDrift
+  - EasyShortlistLLMLocalRefused
   # EasyShortlistLeakBlock is NOT here any more (2026-12-01): it has an action file
   # (actions/easyshortlist-leak-block.yaml), so the waiver's "the app's own signals are
   # the diagnosis" now contradicts a file that answers the question properly. A waiver is
   # for an alert with no action, not a second opinion beside one. check-alert-coverage
   # refuses the overlap, which is how this was caught.
+- reason: 'malunggay-ai GPU/disk and LiteLLM upstream-error alerts live on the standalone .85 host (outside the 3-node cluster), so diagnosis uses ~/.kube/malunggay-ai.yaml and SSH per runbook 29'
+  where: workstation
+  alerts:
+  - MalunggayGPUTempHigh
+  - MalunggayGPUECCUncorrectable
+  - MalunggayModelsDiskFillingUp
+  - LiteLLMUpstreamAuthOrModelError

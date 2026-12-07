@@ -1835,6 +1835,255 @@ data:
               "sort": "desc"
             }
           }
+        },
+        {
+          "id": 31,
+          "type": "row",
+          "title": "Screening Tenant Privacy & SLOs (EasyShortList \u2014 malunggay-ai & LiteLLM scope; gaming.lan AMD metrics not yet scraped)",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 57,
+            "w": 24,
+            "h": 1
+          }
+        },
+        {
+          "id": 32,
+          "type": "timeseries",
+          "title": "Screening Fallbacks (Off-LAN) & Local Refusals (10m)",
+          "description": "Every increment of easyshortlist_llm_fallback_total is redacted CV text leaving the LAN. easyshortlist_llm_local_refused_total counts strict Local-mode refusals.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 58,
+            "w": 12,
+            "h": 7
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "expr": "sum by (class) (increase(easyshortlist_llm_fallback_total[10m]))",
+              "legendFormat": "fallback ({{class}})"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "expr": "sum(increase(easyshortlist_llm_local_refused_total[10m]))",
+              "legendFormat": "local_refused"
+            }
+          ]
+        },
+        {
+          "id": 33,
+          "type": "timeseries",
+          "title": "Screening Call p95 Latency (s) vs In-Flight",
+          "description": "easyshortlist_llm_request_seconds p95 (basis for the 150s request timeout) alongside easyshortlist_llm_inflight to separate slow decode from queueing.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 58,
+            "w": 12,
+            "h": 7
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "in_flight"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(easyshortlist_llm_request_seconds_bucket[15m])))",
+              "legendFormat": "p95_call_seconds"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "expr": "max(easyshortlist_llm_inflight)",
+              "legendFormat": "in_flight"
+            }
+          ]
+        },
+        {
+          "id": 34,
+          "type": "timeseries",
+          "title": "LiteLLM Upstream Auth/Model Errors (401/403/404) vs Lane-Closed (503)",
+          "description": "Separates upstream key/model drift (401/403/404) from planned lane-closed 503 responses by requested_model.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 65,
+            "w": 12,
+            "h": 6
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "expr": "sum by (requested_model, exception_status) (increase(litellm_proxy_failed_requests_metric_total{job=\"litellm\",exception_status=~\"401|403|404|503\"}[10m]))",
+              "legendFormat": "{{requested_model}} ({{exception_status}})"
+            }
+          ]
+        },
+        {
+          "id": 35,
+          "type": "timeseries",
+          "title": "Screening Requests (15m) & Canary Duration (s)",
+          "description": "Denominator easyshortlist_llm_requests_total by outcome alongside easyshortlist_lane_canary_seconds.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 65,
+            "w": 12,
+            "h": 6
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "canary_seconds"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "s"
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "expr": "sum by (outcome) (increase(easyshortlist_llm_requests_total[15m]))",
+              "legendFormat": "requests ({{outcome}})"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              },
+              "expr": "max(easyshortlist_lane_canary_seconds)",
+              "legendFormat": "canary_seconds"
+            }
+          ]
         }
       ]
     }

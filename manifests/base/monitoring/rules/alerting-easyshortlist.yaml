@@ -118,16 +118,25 @@ data:
           # nine screenings left the LAN (`class="upstream"`, i.e. the lane answered 503) with nothing saying so. The app
           # repo is still the source for the expressions; this block closes the gap.
           - alert: EasyShortlistLLMFallback
-            # Count, not the app repo's 5% ratio. This tool is used sporadically: one fallback in an hour of two jobs is
-            # 50%, and one fallback in an hour of a hundred is 1% - the same privacy event, and only the ratio version
-            # can be silent about it. Every fallback is a CV that left the LAN, so the count is the honest signal. `for:
-            # 1h` keeps a deliberate ten-minute lane experiment out of the inbox while a lane left closed still reports.
-            expr: sum(increase(easyshortlist_llm_fallback_total[1h])) > 0
-            for: 1h
-            labels: { severity: warning }
+            # Tightened per screening-tenant privacy policy (2026-12-07): every increment is a candidate's redacted CV
+            # text leaving the LAN, so any sustained fallback over 10m pages (critical) rather than waiting 1h as a
+            # warning. Distinct from EasyShortlistLLMLocalRefused (hard local refusal) and LiteLLMUpstreamAuthOrModelError
+            # (401/403/404 drift).
+            expr: sum(rate(easyshortlist_llm_fallback_total[10m])) > 0
+            for: 10m
+            labels: { severity: critical }
             annotations:
               summary: "A CV call fell back to the metered lane: the local lane did not answer, so redacted candidate text left the LAN (check class: timeout vs upstream, and whether the lane is loaded)"
               runbook_url: "https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistllmfallback"
+          - alert: EasyShortlistLLMLocalRefused
+            # Strict local-only orgs (`processing_mode=local`) refuse to fall back to DeepSeek when the local lane is
+            # unavailable. Distinct from EasyShortlistLLMFallback: no data left the LAN, but users get failed screenings.
+            expr: sum(increase(easyshortlist_llm_local_refused_total[10m])) > 0
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "A local-only EasyShortlist screening was refused because the local model lane was unavailable (no CV left the LAN, credit refunded)"
+              runbook_url: "https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistllmlocalrefused"
           - alert: EasyShortlistLLMOutputTokensJumped
             # The silent-lane-change canary: thinking OFF answers a CV in a few hundred tokens, thinking back on answers
             # in ~900 and truncates on a long CV. The gateway can drop the flag and every call still returns 200 with
