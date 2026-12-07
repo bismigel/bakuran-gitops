@@ -84,7 +84,7 @@ spec:
         runAsNonRoot: true
       containers:
         - name: loki
-          image: grafana/loki:3.2.1@sha256:09a53b4a4ff81ffcd8f13886df19d33fac7a8d3aaf952e3c7e66cbade5b2fc31
+          image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
           args: ['-config.file=/etc/loki/loki.yml']
           ports: [{ containerPort: 3100, name: http }]
           volumeMounts:

@@ -61,7 +61,7 @@ spec:
         - name: set-limit
           # Same pinned image as the login watcher: python3 from alpine, no
           # package install needed, so it works with a read-only root filesystem.
-          image: python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
+          image: python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
           command: ["/bin/sh", "-ec"]
           args:
             - |

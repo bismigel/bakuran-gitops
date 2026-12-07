@@ -236,7 +236,7 @@ spec:
         fsGroup: 10000
       initContainers:
         - name: fetch-tools
-          image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+          image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -284,7 +284,7 @@ spec:
             - { name: skills, mountPath: /skills, readOnly: true }
       containers:
         - name: hermes
-          image: nousresearch/hermes-agent:stable@sha256:bc79a80fc9cb97521f4380c5d5b2ad88e2469e50fc1d5027339bbb42cc206854
+          image: nousresearch/hermes-agent:stable@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
           workingDir: /opt/data
           args: ["gateway", "run"]
           ports:

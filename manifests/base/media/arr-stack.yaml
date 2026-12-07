@@ -114,7 +114,7 @@ spec:
               mountPath: /config
       containers:
         - name: prowlarr
-          image: linuxserver/prowlarr:version-3.1.0.5799@sha256:2806c9b763810589c42157730d547c293639e55c7610e9f5069314854639ec48
+          image: linuxserver/prowlarr:version-3.1.0.5799@sha256:5411875d60114c4cedeb0a681b531da790b22e1901d7b15563a742dccea6e628
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 9696
@@ -219,7 +219,7 @@ spec:
               exec:
                 # Recreate the library symlink on every start; `ln -sfn` is idempotent.
                 command: ["/bin/sh", "-c", "ln -sfn /downloads/tv /tv"]
-          image: linuxserver/sonarr:version-4.0.20.3014@sha256:5c943771636f8f13b833efc0eae81b9373737435a262503a29157842c052ed0b
+          image: linuxserver/sonarr:version-4.0.20.3014@sha256:8f4571cb63ab8f187723a0aa23c9346f5d12b85352e864267e1885ccbafca535
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8989
@@ -325,7 +325,7 @@ spec:
               exec:
                 # Recreate the library symlink on every start; `ln -sfn` is idempotent.
                 command: ["/bin/sh", "-c", "ln -sfn /downloads/movies /movies"]
-          image: linuxserver/radarr:version-7.0.3.10918@sha256:044788f5508b7f67a3e0368cdd142c77c4d4cd5aec2efaba53e1a68b6b6231e7
+          image: linuxserver/radarr:version-7.0.3.10918@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 7878
@@ -419,7 +419,7 @@ spec:
               mountPath: /config
       containers:
         - name: bazarr
-          image: linuxserver/bazarr:version-v1.6.2@sha256:b3db4247d3afa0c68bc5aa311bedd67b1caf4b3eabc3a85577682970435d5013
+          image: linuxserver/bazarr:version-v1.6.2@sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 6767

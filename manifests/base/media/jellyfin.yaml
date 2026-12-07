@@ -72,7 +72,7 @@ spec:
         # Target ABI: the server is 12.2.0 (confirmed at
         # /System/Info/Public), so 12.0/12.1 plugins are compatible.
         - name: install-plugins
-          image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+          image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
           # Must be root: `apk add unzip` installs into /, and the plugin tree
           # it creates is chowned to 1000 by fix-ownership afterwards.
           securityContext:
@@ -143,7 +143,7 @@ spec:
         # them to UID 1000 once (idempotent) so the non-root main container can
         # write. /cache is only chowned while its transcodes dir is still root's.
         - name: fix-ownership
-          image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+          image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
           securityContext:
             runAsUser: 0
             runAsGroup: 0

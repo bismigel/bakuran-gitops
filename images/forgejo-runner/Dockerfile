@@ -22,7 +22,7 @@
 # the Deployment was refreshed by the base-image wave and this line was not, which is exactly the
 # skew the sentence above exists to prevent. A runner image built from an older base than the one
 # running is a toolchain nobody declared.
-FROM data.forgejo.org/forgejo/runner:13@sha256:a8543a45fe62bebef0534d5c223cf485d3294e6dd2e42a82dbcbfd40c54a6a22
+FROM data.forgejo.org/forgejo/runner:13@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
 
 # Build-time pin for trivy: the manifest used to fetch this at container start, which turned an unpinned scanner
 # into a scan that fails on a day nobody changed this repository. Bump it here, in a pull request.

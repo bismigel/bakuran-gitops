@@ -129,7 +129,7 @@ spec:
         # The token is never echoed: `set -x` is not used anywhere here, and the script is `-e` only so
         # a failure stops the pod rather than leaving half a credential behind.
         - name: git-mirror-auth
-          image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+          image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
@@ -386,7 +386,7 @@ spec:
             fsGroup: 1000
           containers:
             - name: gc
-              image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+              image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
               resources:
                 requests: { cpu: 10m, memory: 16Mi }
                 limits: { memory: 64Mi }
