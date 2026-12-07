@@ -462,10 +462,10 @@ data:
             "context_from": null,
             "schedule": {
               "kind": "cron",
-              "expr": "*/15 * * * *",
-              "display": "*/15 * * * *"
+              "expr": "0 */6 * * *",
+              "display": "0 */6 * * *"
             },
-            "schedule_display": "*/15 * * * *",
+            "schedule_display": "0 */6 * * *",
             "repeat": {
               "times": null,
               "completed": 0

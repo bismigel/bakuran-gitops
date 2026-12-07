@@ -60,7 +60,10 @@ data:
 
     # Watchdog is a permanent test alert: always firing, says nothing. Filtered here rather than muted in Alertmanager,
     # because muting it would also stop WatchdogMissing from noticing that delivery is dead - the only job it has.
-    alerts=$(curl -sf "$AM" 2>/dev/null | jq '[.[] | select(.labels.alertname != "Watchdog")]' 2>/dev/null)
+    # Only CRITICAL alerts earn an agent run. Warnings are the noise class: two kube-vip memory alerts at 94% of an
+    # undersized limit and a disk-space *prediction* each cost a full deepseek-flash run every time a new instance appeared,
+    # and none of them needed an agent to explain them. Watchdog stays filtered for the reason below.
+    alerts=$(curl -sf "$AM" 2>/dev/null | jq '[.[] | select(.labels.alertname != "Watchdog" and .labels.severity == "critical")]' 2>/dev/null)
     [ -z "$alerts" ] && { echo "alertmanager unreachable or empty"; exit 0; }
     n=$(echo "$alerts" | jq 'length')
     echo "firing alerts (excluding Watchdog): $n"
