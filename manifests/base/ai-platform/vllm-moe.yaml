@@ -1,0 +1,106 @@
+# A4500 concurrent MoE engine (`local/workers`, `local/vision`, and XTX failover) on vLLM.
+#
+# Uses the exact vLLM image digest already cached on `malunggay-ai`, with `runtimeClassName: nvidia`
+# (per #352) and PVC `models` (complies with `inference` namespace `baseline` PodSecurity).
+#
+# Resource share on malunggay-ai (7000m CPU / 25.93 GiB RAM Allocatable after #106):
+#   requests: 2000m CPU (28.6%), 6Gi RAM (23.1%), nvidia.com/gpu: 1 | limits: 4000m CPU, 12Gi RAM
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-moe
+  namespace: inference
+  labels:
+    app: vllm-moe
+    tier: ai-platform
+spec:
+  # Inert on apply until `bench/shortlist-train` (train-v5) releases the A4500 and Step 3
+  # head-to-head benchmark settles Gemma 4 26B-A4B INT4/AWQ vs gpt-oss-20b MXFP4.
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vllm-moe
+  template:
+    metadata:
+      labels:
+        app: vllm-moe
+        tier: ai-platform
+    spec:
+      runtimeClassName: nvidia
+      containers:
+        - name: vllm
+          image: docker.io/vllm/vllm-openai:v0.34.0@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
+          args:
+            - --model
+            - Intel/gemma-4-26B-A4B-it-int4-mixed-AutoRound
+            - --served-model-name
+            - local/workers
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8000"
+            - --gpu-memory-utilization
+            - "0.90"
+            - --max-model-len
+            - "32768"
+            - --enable-prefix-caching
+            - --enable-auto-tool-choice
+            - --tool-call-parser
+            - hermes
+          env:
+            - name: HF_HOME
+              value: /models/hf-cache
+          ports:
+            - name: http
+              containerPort: 8000
+          resources:
+            requests:
+              cpu: "2"
+              memory: 6Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "4"
+              memory: 12Gi
+              nvidia.com/gpu: "1"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          volumeMounts:
+            - name: models
+              mountPath: /models
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: models
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 4Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-moe
+  namespace: inference
+  labels:
+    app: vllm-moe
+spec:
+  type: ClusterIP
+  selector:
+    app: vllm-moe
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

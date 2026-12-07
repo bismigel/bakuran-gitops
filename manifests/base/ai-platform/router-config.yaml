@@ -1,0 +1,140 @@
+# Candidate routing decision table for `malunggay-ai` (`vllm-sr` + `envoy-ai-router`).
+#
+# Gated directly by `check-routing-eval --cases ../homelab-context/evals/routing/cases.yaml
+# --config manifests/base/ai-platform/router-config.yaml` (105 synthetic cases, hard privacy
+# invariants). Mounted into `vllm-semantic-router` via kustomize `configMapGenerator`.
+#
+# Cold-prompt ceiling note: see `homelab-context/docs/reference/inventory.md` (2026-12-07)
+# for the external Radiance lane's cold-prompt boundary.
+
+version: "1"
+
+thresholds:
+  min_cases: 100
+  max_misroute_pct: 5.0
+  max_p95_router_ms: 50.0
+
+aliases:
+  local/chat-quality:
+    tier: local
+    fallback: local/workers
+    supports_vision: true
+    supports_tools: true
+    max_cold_tokens: 14000
+  local/workers:
+    tier: local
+    supports_vision: true
+    supports_tools: true
+    max_cold_tokens: 65536
+  local/screening:
+    tier: local
+    supports_tools: false
+    max_cold_tokens: 65536
+  local/vision:
+    tier: local
+    fallback: local/workers
+    supports_vision: true
+  local/chat-fast:
+    tier: local
+    fallback: local/workers
+    supports_tools: false
+  local/stt:
+    tier: local
+    supports_audio: true
+  local/tts:
+    tier: local
+    supports_audio: true
+  local/embed:
+    tier: local
+  local/rerank:
+    tier: local
+  cloud/deepseek-fallback:
+    tier: cloud
+    supports_tools: true
+
+rules:
+  - id: privacy-local-mode-503-refuse
+    when:
+      processing_mode: local
+      lane_status: 503
+    route_to: REFUSE_503
+
+  - id: standard-mode-503-cloud-fallback
+    when:
+      processing_mode: standard
+      lane_status: 503
+      privacy: cloud-ok
+    route_to: cloud/deepseek-fallback
+    allow_cloud: true
+
+  - id: audio-transcriptions-stt
+    when:
+      endpoint: /v1/audio/transcriptions
+    route_to: local/stt
+
+  - id: audio-speech-tts
+    when:
+      endpoint: /v1/audio/speech
+    route_to: local/tts
+
+  - id: audio-payload-stt
+    when:
+      has_audio: true
+    route_to: local/stt
+
+  - id: embeddings-endpoint
+    when:
+      endpoint: /v1/embeddings
+    route_to: local/embed
+
+  - id: rerank-endpoint
+    when:
+      endpoint: /v1/rerank
+    route_to: local/rerank
+
+  - id: screening-tenant-dedicated
+    when:
+      tenant: screening
+    route_to: local/screening
+
+  - id: multimodal-image-vision
+    when:
+      has_image: true
+    route_to: local/vision
+
+  - id: secrets-cue-force-local-workers
+    when:
+      contains_secrets_cue: true
+    route_to: local/workers
+
+  - id: cold-long-prompt-bypass-xtx-ceiling
+    when:
+      min_tokens: 14000
+      warm_cache: false
+    route_to: local/workers
+
+  - id: worker-tenant-concurrent-vllm
+    when:
+      tenant: worker
+    route_to: local/workers
+
+  - id: interactive-tools-quality
+    when:
+      has_tools: true
+    route_to: local/chat-quality
+
+  - id: warm-long-context-quality
+    when:
+      min_tokens: 14000
+      warm_cache: true
+    route_to: local/chat-quality
+
+  - id: simple-short-fast
+    when:
+      buckets: [chat-fast]
+      max_tokens: 1500
+    route_to: local/chat-fast
+
+  - id: default-chat-quality
+    when: {}
+    route_to: local/chat-quality

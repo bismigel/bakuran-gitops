@@ -1,0 +1,35 @@
+# Declarative AI platform services for standalone GPU host `malunggay-ai` (192.168.10.85).
+#
+# Delivery path (Option b — chosen 2026-12-07):
+#   This directory is NOT wired into the main 3-node cluster's `clusters/prod/root.yaml` because
+#   `malunggay-ai` is an isolated standalone k3s host (`~/.kube/malunggay-ai.yaml`). Desired state
+#   reaches `.85` explicitly via:
+#
+#     kubectl --kubeconfig ~/.kube/malunggay-ai.yaml apply -k manifests/base/ai-platform
+#
+#   as a post-`deploy-rs` step from `bakuran-infra` once `bench/shortlist-train` releases the card
+#   and `#106` (kubelet reservations) has landed.
+#
+# All Deployments default to `replicas: 0` so applying this directory is inert until each step's
+# release gate passes (Step 3 for `vllm-moe`; Step 4B for CPU `speaches`, `infinity`, `vllm-sr` +
+# `envoy-ai-router`; Step 5 flips `speaches` + `infinity` onto the GTX 1660 Super).
+#
+# Node resource budget on `malunggay-ai` (30.93 GiB RAM / 8000m CPU capacity; 25.93 GiB / 7000m
+# Allocatable after #106's 4 GiB sys + 1 GiB kube / 1000m CPU reservations):
+#   - Existing 12 baseline pods:       435m CPU /  1.14 GiB RAM req
+#   - New Step 4B CPU services (×4):  1100m CPU /  2.38 GiB RAM req (5000m / 6.5 GiB lim)
+#   - Subtotal always-on:             1535m CPU /  3.52 GiB RAM req
+#   - Headroom for single-GPU pod:    5465m CPU / 22.41 GiB RAM
+#     (fits vllm-moe 2000m/6Gi, llm-qwen4 2000m/14Gi, or shortlist-train 5000m/12Gi)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - speaches.yaml
+  - infinity.yaml
+  - semantic-router.yaml
+  - vllm-moe.yaml
+configMapGenerator:
+  - name: vllm-sr-routing-policy
+    namespace: inference
+    files:
+      - router-config.yaml

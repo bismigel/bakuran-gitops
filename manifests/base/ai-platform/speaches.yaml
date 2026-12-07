@@ -1,0 +1,88 @@
+# OpenAI-compatible Voice server (`local/stt` faster-whisper INT8 + `local/tts` Kokoro-82M ONNX).
+# Runs on CPU during Step 4B (identical API contracts), then flips to GTX 1660 Super in Step 5.
+#
+# Resource share on malunggay-ai (7000m CPU / 25.93 GiB RAM Allocatable after #106):
+#   requests: 500m CPU (7.1%), 1Gi RAM (3.9%) | limits: 2000m CPU, 2560Mi RAM
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: speaches
+  namespace: inference
+  labels:
+    app: speaches
+    tier: ai-platform
+spec:
+  # Inert on apply until train-v5 releases .85 and #106 deploys; scale to 1 in Step 4B.
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: speaches
+  template:
+    metadata:
+      labels:
+        app: speaches
+        tier: ai-platform
+    spec:
+      containers:
+        - name: speaches
+          image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: WHISPER__INFERENCE_DEVICE
+              value: cpu
+            - name: WHISPER__COMPUTE_TYPE
+              value: int8
+            - name: WHISPER__CPU_THREADS
+              value: "2"
+            - name: HF_HOME
+              value: /models/speaches-cache
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2560Mi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: models
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: speaches
+  namespace: inference
+  labels:
+    app: speaches
+spec:
+  type: ClusterIP
+  selector:
+    app: speaches
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
