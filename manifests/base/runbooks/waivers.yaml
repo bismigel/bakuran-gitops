@@ -120,6 +120,13 @@ group:
   - EasyShortlistJobFailureBurnRate
   - EasyShortlistScoreDisagreement
   - EasyShortlistTimeToScoreBurnRate
+  # The lane's own two signals (2026-12-03): a thinking flag that came back on, and a lane that got slower.
+  # Both are read from the shortlist dashboard (llm panels: output tokens per call, p95 per call, in-flight) and
+  # runbook 28's lane section; neither has a command that answers it. EasyShortlistLLMFallback is NOT here: it has
+  # an action file (actions/easyshortlist-lane-closed.yaml), because "which lane holds the card" is a command.
+  - EasyShortlistLLMOutputTokensJumped
+  - EasyShortlistLLMLatency
+  - EasyShortlistLaneCanaryDrift
   # EasyShortlistLeakBlock is NOT here any more (2026-12-01): it has an action file
   # (actions/easyshortlist-leak-block.yaml), so the waiver's "the app's own signals are
   # the diagnosis" now contradicts a file that answers the question properly. A waiver is

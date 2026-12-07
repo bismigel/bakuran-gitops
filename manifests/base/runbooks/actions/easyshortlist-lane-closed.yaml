@@ -1,0 +1,46 @@
+# The shortlist's local model lane is not answering, so a screening went to a metered cloud model instead. That is a
+# privacy event before it is a latency event: the CV was redacted, but redacted candidate text left the LAN.
+#
+# Measured 2026-12-03: the lane sat scaled to 0 from 00:21 local for the rest of the day, nine screenings fell back
+# (`class="upstream"`, i.e. the lane's Service answered 503 from the lane-closed responder) and no alert existed to say
+# so, because these four rules lived only in the app repository. This condition is the "what do I do now" half: the
+# detect query says how many left, the diagnose names which model holds the card, and the remedy is one lane switch.
+id: easyshortlist-lane-closed
+title: A screening fell back to a metered model because the local lane did not answer
+severity: medium
+blast_radius: external
+reversible: true
+runbook: runbook/28-easyshortlist/#easyshortlistllmfallback
+runbook_repo: ln
+measured: '2026-12-03'
+alerts:
+- EasyShortlistLLMFallback
+detect:
+  commands:
+  - kubectl -n monitoring get --raw '/api/v1/namespaces/monitoring/services/victoriametrics:8428/proxy/api/v1/query?query=sum%20by%20(class)%20(increase(easyshortlist_llm_fallback_total%5B24h%5D))' | jq -r '.data.result[] | (.metric.class + " " + .value[1])'
+  expect: notempty
+  verdict: >-
+    `upstream` means the lane answered 5xx, which in practice is the 503 from the lane-closed responder: no model is
+    loaded on that GPU. `timeout` means the lane accepted the request and did not finish inside the client's budget,
+    which is a queueing or a decode-speed problem instead. Zero series is a correct answer (no fallback in the window),
+    not a missing metric; the app exports the counter only after the first increment.
+diagnose:
+  commands:
+  - 'lane status'
+  - kubectl -n inference get deploy -o custom-columns=NAME:.metadata.name,READY:.status.readyReplicas,CFG:.metadata.generation
+  - kubectl -n inference get pods -o wide --no-headers | grep -E 'llm-|strata'
+  - kubectl -n monitoring get --raw '/api/v1/namespaces/monitoring/services/victoriametrics:8428/proxy/api/v1/query?query=sum%20by%20(class)%20(increase(easyshortlist_llm_fallback_total%5B6h%5D))' | jq -r '.data.result[] | (.metric.class + " " + .value[1])'
+  verdict: >-
+    `lane status` is the authority: one model holds the 20 GB card, so the alias the shortlist uses
+    (`bakuran-gemma4-26b`) answers only while `llm-gemma4` is the ready one. If another lane is ready, someone switched
+    it (a worker run with `--evict-lane`, a benchmark, or a hand switch) and the shortlist has been on the fallback
+    since that time. Compare the fallback increase over 6h against the switch time. A READY of `<none>` everywhere
+    means the GPU is idle: no lane was started, or a switch failed after closing the Services.
+remedy:
+  commands:
+  - lane gemma
+  why_safe: >-
+    One scale-up and a Service re-point: it closes the other lanes' Services and opens the shortlist's, and returns when
+    the pod's own /health answers, which is the point at which the alias can serve. It takes the GPU from whatever lane
+    was loaded, so it is the right command only when the shortlist is the thing that should hold the card; a benchmark
+    or a worker run that is still in flight stops with 503s of its own.
