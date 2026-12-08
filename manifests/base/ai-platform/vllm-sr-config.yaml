@@ -33,6 +33,8 @@ providers:
           protocol: http
           provider: openai
           weight: 1
+          auth:
+            credential: caller
     - name: local/workers
       provider_model_id: bakuran-gemma4-26b
       api_format: openai
@@ -42,6 +44,8 @@ providers:
           protocol: http
           provider: openai
           weight: 1
+          auth:
+            credential: caller
     - name: local/screening
       provider_model_id: bakuran-gemma4-26b
       api_format: openai
@@ -51,6 +55,8 @@ providers:
           protocol: http
           provider: openai
           weight: 1
+          auth:
+            credential: caller
     - name: local/chat-fast
       provider_model_id: bakuran-gemma4-26b
       api_format: openai
@@ -60,6 +66,8 @@ providers:
           protocol: http
           provider: openai
           weight: 1
+          auth:
+            credential: caller
     - name: local/vision
       provider_model_id: bakuran-gemma4-26b
       api_format: openai
@@ -69,6 +77,8 @@ providers:
           protocol: http
           provider: openai
           weight: 1
+          auth:
+            credential: caller
     - name: cloud/deepseek-fallback
       provider_model_id: deepseek-chat
       api_format: openai
@@ -78,6 +88,8 @@ providers:
           protocol: http
           provider: openai
           weight: 1
+          auth:
+            credential: caller
 
 recipes:
   - name: bakuran-default
