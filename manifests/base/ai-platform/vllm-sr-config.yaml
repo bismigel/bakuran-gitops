@@ -95,6 +95,9 @@ providers:
       provider_model_id: deepseek-chat
       api_format: openai
       backend_refs:
+        # Targets in-cluster LiteLLM (NOT api.deepseek.com directly): forwards the caller's
+        # LiteLLM virtual key so LiteLLM enforces per-tenant cloud-fallback allowlists/budgets,
+        # and LiteLLM itself injects os.environ/DEEPSEEK_API_KEY on the outbound DeepSeek hop.
         - name: litellm-deepseek
           endpoint: litellm.ai-gateway.svc.cluster.local:4000
           protocol: http

@@ -55,6 +55,10 @@ data:
                           "@type": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation
                           mutations:
                             request_mutations:
+                              # Unconditionally strip client-supplied x-user-openai-key first:
+                              # when Authorization is absent, %REQ(authorization)% is empty and
+                              # OVERWRITE_IF_EXISTS_OR_ADD alone leaves a forged header intact.
+                              - remove: x-user-openai-key
                               - append:
                                   header:
                                     key: x-user-openai-key
