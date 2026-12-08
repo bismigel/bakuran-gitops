@@ -1,0 +1,20 @@
+# A Litellm virtual key scoped to this consumer: alias `kagent`, allowed only the models below,
+# $2/30d. Created against the gateway (llm.lan/key/generate), stored in Bitwarden, never in git.
+# Models: deepseek-flash (today), bakuran-qwen4-xtx and bakuran-gemma4-26b (the local lanes, for the
+# follow-up change that moves the model rather than the path).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kagent-litellm
+  namespace: kagent
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden
+  target:
+    name: kagent-litellm
+  data:
+    - secretKey: LITELLM_API_KEY
+      remoteRef:
+        key: kagent-litellm-api

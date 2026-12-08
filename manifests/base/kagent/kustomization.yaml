@@ -3,6 +3,8 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - deepseek-key.yaml
+  - llm-key.yaml
+  - llm-ca.yaml
   - telegram-key.yaml
   - agent-triage.yaml
   # 7.7: the submitter. Two tools, one verb, caged by guard-tools-vap.yaml.
