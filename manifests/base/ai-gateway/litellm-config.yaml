@@ -7,12 +7,13 @@
 # followed by `rollout restart deploy/litellm` (LiteLLM reads the file only at start).
 #
 # Secrets are **references only** (`os.environ/…`), resolved from the `litellm-secrets` Secret and the per-host keys:
-#   STRATA_API_KEY, DEEPSEEK_API_KEY, GEMMA_VK_API_KEY, GAMING_API_KEY, QWEN4_XTX_API_KEY, GAMING_PC_API_KEY, LITELLM_MASTER_KEY
+#   STRATA_API_KEY, DEEPSEEK_API_KEY, GEMMA_VK_API_KEY, GAMING_API_KEY, QWEN4_XTX_API_KEY, GAMING_PC_API_KEY, LITELLM_MASTER_KEY, ROUTER_LOCAL_API_KEY
 #
-# The 21 aliases and what backs them (2026-12-08): the A4500's llama.cpp lanes in `inference` (gemma, qwen38-27b, gpt-oss,
+# The 29 aliases and what backs them (2026-12-08): the A4500's llama.cpp lanes in `inference` (gemma, qwen38-27b, gpt-oss,
 # qwen4, the lfm3/qwen3/gemma4-e4b/qwen35-4b/granite42b comparison lanes, the two screening arms), strata in `inference`
-# (coder, quick, inkling, local-coder, local-fast), the gaming PC's Radiance lane on static 192.168.10.86 (qwen4-xtx), and
-# DeepSeek for the metered opt-in fallback.
+# (coder, quick, inkling, local-coder, local-fast), the gaming PC's Radiance lane on static 192.168.10.86 (qwen4-xtx),
+# DeepSeek for the metered opt-in fallback, and the 8 Step 4C capability aliases (`local/auto`, `local/chat-quality`,
+# `local/vision`, `local/workers`, `local/screening`, `local/chat-fast`, `local/embed`, `local/rerank`).
 #
 # Verify a change renders and matches what is live:
 #   kubectl --kubeconfig ~/.kube/malunggay-ai.yaml kustomize manifests/base/ai-gateway
@@ -170,6 +171,70 @@ data:
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
           timeout: 300
+      # --- Step 4C capability catalog (`local/*`, gated by check-routing-eval --live: 84/84, 0.00% misroute, p95 38.0ms) ---
+      # Dynamic semantic router (`envoy-ai-router` + `vllm-semantic-router`): uses a dedicated least-privilege
+      # local-only virtual key (`ROUTER_LOCAL_API_KEY`, allowlisted strictly to `bakuran-qwen4-xtx` and
+      # `bakuran-gemma4-26b`, zero cloud models) so LiteLLM enforces defense-in-depth local-only isolation.
+      # Loop-free invariant: every `vllm-sr-config.yaml` `provider_model_id` MUST target `bakuran-*` (never `local/*`).
+      # Host dependency: `local/chat-quality`, `local/vision`, and `local/auto`'s default route resolve to
+      # `bakuran-qwen4-xtx` on the gaming PC (192.168.10.86); when `.86` sleeps, those fail fast while `.85` lanes stay up.
+      - model_name: local/auto
+        litellm_params:
+          model: openai/local/auto
+          api_base: http://envoy-ai-router.inference.svc.cluster.local:8899/v1
+          api_key: os.environ/ROUTER_LOCAL_API_KEY
+          timeout: 300
+      - model_name: local/chat-quality
+        litellm_params:
+          model: openai/qwen4-35b-a3b-iq4r-v4
+          api_base: http://192.168.10.86:8000/v1
+          api_key: os.environ/GAMING_API_KEY
+          timeout: 300
+      - model_name: local/vision
+        litellm_params:
+          model: openai/qwen4-35b-a3b-iq4r-v4
+          api_base: http://192.168.10.86:8000/v1
+          api_key: os.environ/GAMING_API_KEY
+          timeout: 300
+      - model_name: local/workers
+        litellm_params:
+          model: openai/gemma-4-26b
+          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 300
+      # Deterministic screening alias pinned to the eval-verified A4500 reader (never routed through local/auto).
+      - model_name: local/screening
+        litellm_params:
+          model: openai/gemma-4-26b
+          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 300
+      # Temporary fast-lane target on A4500 4x64k until Step 5 installs the RX 6750 XT.
+      - model_name: local/chat-fast
+        litellm_params:
+          model: openai/gemma-4-26b
+          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 120
+      # CPU retrieval services on malunggay-ai (`infinity`, moves to GTX 1660 Super in Step 5).
+      # Infinity serves `/embeddings` and `/rerank` with no `/v1` prefix; LiteLLM's native `infinity/`
+      # rerank provider resolves to `<api_base>/rerank` (whereas `cohere/` appends `/v1/rerank` -> 404).
+      - model_name: local/embed
+        litellm_params:
+          model: openai/BAAI/bge-small-en-v1.5
+          api_base: http://infinity.inference.svc.cluster.local:7997
+          api_key: "none"
+          timeout: 60
+        model_info:
+          mode: embedding
+      - model_name: local/rerank
+        litellm_params:
+          model: infinity/BAAI/bge-reranker-v2-m3
+          api_base: http://infinity.inference.svc.cluster.local:7997
+          api_key: "none"
+          timeout: 60
+        model_info:
+          mode: rerank
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
       database_url: os.environ/DATABASE_URL
