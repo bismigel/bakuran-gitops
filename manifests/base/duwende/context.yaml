@@ -300,7 +300,7 @@ data:
     | `calamansi-intel` | 192.168.10.81 | yes | longhorn, media, media/audiobooks, media/books, scratch |
     | `sitaw-amd` | 192.168.10.82 | yes | backup-sd, longhorn, longhorn-wdc, media, media-nvme |
     | `kamatis-mbp` | 192.168.10.83 | **no** | data |
-    | `malunggay-ai` | 192.168.10.85 | yes | models |
+    | `malunggay-ai` | 192.168.10.85 | yes | dev, models |
     <!-- END facts:hosts -->
     
     That table is **derived**, not typed: `scripts/facts.py` reads `bakuran-infra`'s flake
