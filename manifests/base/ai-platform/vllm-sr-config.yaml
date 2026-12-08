@@ -1,11 +1,14 @@
-# vLLM Semantic Router (`vllm-sr` v0.5) runtime configuration for Step 4B deterministic routing.
+# vLLM Semantic Router (`vllm-sr` v0.5) runtime configuration for Step 4C deterministic routing.
 #
-# Validated against upstream `router-config-v0.5.schema.json`.
-# Keeps `router-config.yaml` as the offline policy spec evaluated by `check-routing-eval` (105 cases)
-# while mapping `local/auto` -> capability aliases -> live LiteLLM `provider_model_id`s without
-# touching the cluster's `litellm-config` ConfigMap.
+# Validated against upstream `router-config-v0.5.schema.json` and `/usr/local/bin/router -validate-config`.
+# Maps `local/auto` -> capability aliases -> live LiteLLM `provider_model_id`s with fail-closed
+# caller-key forwarding (Envoy strips any client-supplied `x-user-openai-key` before copying
+# `Authorization` into it).
+#
+# Note: `global.router.headers.debug: any` stays enabled for ClusterIP live eval verification
+# (`x-vsr-selected-model`, `x-vsr-selected-decision`, `x-vsr-trace` `routing_latency_ms`).
 version: v0.5
-tag: bakuran-step4b-deterministic
+tag: bakuran-step4c-deterministic
 
 global:
   router:
@@ -80,10 +83,23 @@ providers:
             header: Authorization
             prefix: ""
     - name: local/vision
-      provider_model_id: bakuran-gemma4-26b
+      # .86 XTX Radiance serves qwen4-35b-a3b-iq4r-v4 with vision+video enabled.
+      provider_model_id: bakuran-qwen4-xtx
       api_format: openai
       backend_refs:
         - name: litellm-vision
+          endpoint: litellm.ai-gateway.svc.cluster.local:4000
+          protocol: http
+          provider: openai
+          weight: 1
+          auth:
+            header: Authorization
+            prefix: ""
+    - name: local/stt
+      provider_model_id: bakuran-gemma4-26b
+      api_format: openai
+      backend_refs:
+        - name: litellm-stt
           endpoint: litellm.ai-gateway.svc.cluster.local:4000
           protocol: http
           provider: openai
@@ -109,8 +125,24 @@ providers:
 
 recipes:
   - name: bakuran-default
-    description: Bakuran deterministic Phase-1 routing policy (Step 4B, zero ML weights on CPU).
+    description: Bakuran deterministic Phase-2 routing policy (Step 4C, zero ML weights on CPU).
     signals:
+      metadata:
+        - name: tenant_screening
+          description: Screening tenant stays pinned to local/screening.
+          key: tenant
+          predicate:
+            equals: screening
+        - name: tenant_worker
+          description: Background worker tenant routes to concurrent A4500 local/workers.
+          key: tenant
+          predicate:
+            equals: worker
+        - name: warm_cache
+          description: Caller signals warm prefix cache eligible for XTX long context.
+          key: warm_cache
+          predicate:
+            equals: "true"
       keywords:
         - name: secrets_cue
           description: Prompt contains credential/secret markers — never route to cloud.
@@ -120,16 +152,20 @@ recipes:
           keywords:
             - "BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY"
             - "bws-access-token"
+            - "BWS_ACCESS_TOKEN"
             - "CREDENTIALS\\.md"
+            - "\\.env\\b"
+            - "user:token@"
+            - "\\bAPI_KEY\\b"
             - "\\b(gho_|ghp_|github_pat_|sk-[A-Za-z0-9]{12,})\\b"
             - "kubeconfig"
       context:
         - name: cold_long_prompt
-          description: Prompt above Radiance 2.6.0 ~14.6k cold-prompt ceiling.
+          description: Cold prompt above Radiance 2.6.0 ~14.6k cold-prompt ceiling.
           min_tokens: "14000"
         - name: short_request
           description: Short simple chat request eligible for fast lane.
-          max_tokens: "1500"
+          max_tokens: "400"
       conversation:
         - name: has_tools
           feature:
@@ -139,16 +175,29 @@ recipes:
       input_modality:
         - name: has_image
           modality: image
+        - name: has_audio
+          modality: audio
     decisions:
-      - name: secrets-cue-force-local-workers
+      - name: screening-tenant-dedicated
         priority: 100
         rules:
           operator: AND
           conditions:
-            - type: keyword
-              name: secrets_cue
+            - type: metadata
+              name: tenant_screening
         modelRefs:
-          - model: local/workers
+          - model: local/screening
+        algorithm:
+          type: static
+      - name: audio-payload-stt
+        priority: 95
+        rules:
+          operator: AND
+          conditions:
+            - type: input_modality
+              name: has_audio
+        modelRefs:
+          - model: local/stt
         algorithm:
           type: static
       - name: multimodal-image-vision
@@ -162,6 +211,28 @@ recipes:
           - model: local/vision
         algorithm:
           type: static
+      - name: secrets-cue-force-local-workers
+        priority: 85
+        rules:
+          operator: AND
+          conditions:
+            - type: keyword
+              name: secrets_cue
+        modelRefs:
+          - model: local/workers
+        algorithm:
+          type: static
+      - name: warm-long-context-quality
+        priority: 82
+        rules:
+          operator: AND
+          conditions:
+            - type: metadata
+              name: warm_cache
+        modelRefs:
+          - model: local/chat-quality
+        algorithm:
+          type: static
       - name: cold-long-prompt-bypass-xtx-ceiling
         priority: 80
         rules:
@@ -169,6 +240,17 @@ recipes:
           conditions:
             - type: context
               name: cold_long_prompt
+        modelRefs:
+          - model: local/workers
+        algorithm:
+          type: static
+      - name: worker-tenant-concurrent
+        priority: 70
+        rules:
+          operator: AND
+          conditions:
+            - type: metadata
+              name: tenant_worker
         modelRefs:
           - model: local/workers
         algorithm:
@@ -182,6 +264,17 @@ recipes:
               name: has_tools
         modelRefs:
           - model: local/chat-quality
+        algorithm:
+          type: static
+      - name: simple-short-fast
+        priority: 30
+        rules:
+          operator: AND
+          conditions:
+            - type: context
+              name: short_request
+        modelRefs:
+          - model: local/chat-fast
         algorithm:
           type: static
       - name: default-chat-quality
