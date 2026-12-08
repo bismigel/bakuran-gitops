@@ -12,8 +12,8 @@ metadata:
     app: speaches
     tier: ai-platform
 spec:
-  # Inert on apply until train-v5 releases .85 and #106 deploys; scale to 1 in Step 4B.
-  replicas: 0
+  # Step 4B: enabled on CPU (zero GPU impact); flips to GTX 1660 Super in Step 5.
+  replicas: 1
   strategy:
     type: Recreate
   selector:
@@ -25,6 +25,18 @@ spec:
         app: speaches
         tier: ai-platform
     spec:
+      initContainers:
+        - name: init-cache
+          image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+          command:
+            - sh
+            - -c
+            - mkdir -p /models/speaches-cache && chown 1000:1000 /models/speaches-cache
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: models
+              mountPath: /models
       containers:
         - name: speaches
           image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
@@ -39,6 +51,8 @@ spec:
             - name: WHISPER__CPU_THREADS
               value: "2"
             - name: HF_HOME
+              value: /models/speaches-cache
+            - name: XDG_CACHE_HOME
               value: /models/speaches-cache
           resources:
             requests:

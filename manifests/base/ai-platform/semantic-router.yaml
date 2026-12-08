@@ -102,8 +102,8 @@ metadata:
     app: vllm-semantic-router
     tier: ai-platform
 spec:
-  # Inert on apply until Step 4B live eval; scale to 1 on ClusterIP and prove --live before wiring local/auto.
-  replicas: 0
+  # Step 4B: enabled on ClusterIP for live deterministic routing eval before wiring local/auto.
+  replicas: 1
   selector:
     matchLabels:
       app: vllm-semantic-router
@@ -117,8 +117,9 @@ spec:
         - name: extproc
           image: ghcr.io/vllm-project/semantic-router/extproc:latest@sha256:a138b9d6f4a7707cdad65a515b82c17965dfa5f5256a19e1033b8e20bc715b25
           args:
-            - --config=/etc/vllm-sr/router-config.yaml
-            - --port=50051
+            - -gateway=extproc
+            - -config=/app/config/config.yaml
+            - -port=50051
           ports:
             - name: grpc
               containerPort: 50051
@@ -126,7 +127,7 @@ spec:
               containerPort: 9190
           env:
             - name: HF_HOME
-              value: /models/vllm-sr-models
+              value: /app/models/hf-cache
           resources:
             requests:
               cpu: 250m
@@ -134,6 +135,11 @@ spec:
             limits:
               cpu: "1"
               memory: 1536Mi
+          startupProbe:
+            tcpSocket:
+              port: grpc
+            periodSeconds: 10
+            failureThreshold: 30
           readinessProbe:
             tcpSocket:
               port: grpc
@@ -144,10 +150,12 @@ spec:
             periodSeconds: 20
           volumeMounts:
             - name: policy
-              mountPath: /etc/vllm-sr
+              mountPath: /app/config/config.yaml
+              subPath: vllm-sr-config.yaml
               readOnly: true
             - name: models
-              mountPath: /models
+              mountPath: /app/models
+              subPath: vllm-sr-models
       volumes:
         - name: policy
           configMap:
@@ -184,8 +192,8 @@ metadata:
     app: envoy-ai-router
     tier: ai-platform
 spec:
-  # Inert on apply until Step 4B live eval; ClusterIP-only until --live passes <5% misroute and <50ms p95.
-  replicas: 0
+  # Step 4B: enabled on ClusterIP-only for live routing eval before wiring local/auto.
+  replicas: 1
   selector:
     matchLabels:
       app: envoy-ai-router
@@ -215,6 +223,12 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /ready
+              port: admin
+            periodSeconds: 5
+            failureThreshold: 12
           readinessProbe:
             httpGet:
               path: /ready

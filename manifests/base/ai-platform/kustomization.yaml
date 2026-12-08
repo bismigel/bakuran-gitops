@@ -10,9 +10,10 @@
 #   as a post-`deploy-rs` step from `bakuran-infra` once `bench/shortlist-train` releases the card
 #   and `#106` (kubelet reservations) has landed.
 #
-# All Deployments default to `replicas: 0` so applying this directory is inert until each step's
-# release gate passes (Step 3 for `vllm-moe`; Step 4B for CPU `speaches`, `infinity`, `vllm-sr` +
-# `envoy-ai-router`; Step 5 flips `speaches` + `infinity` onto the GTX 1660 Super).
+# Step 4B (enabled): the 4 CPU services (`speaches`, `infinity`, `vllm-semantic-router`,
+# `envoy-ai-router`) run at `replicas: 1` on ClusterIP with zero GPU impact. `vllm-moe` stays
+# inert at `replicas: 0` until Step 3B pre-stages and benchmarks `openai/gpt-oss-20b` MXFP4.
+# Step 5 flips `speaches` + `infinity` onto the GTX 1660 Super.
 #
 # Node resource budget on `malunggay-ai` (30.93 GiB RAM / 8000m CPU capacity; 25.93 GiB / 7000m
 # Allocatable after #106's 4 GiB sys + 1 GiB kube / 1000m CPU reservations):
@@ -33,3 +34,4 @@ configMapGenerator:
     namespace: inference
     files:
       - router-config.yaml
+      - vllm-sr-config.yaml

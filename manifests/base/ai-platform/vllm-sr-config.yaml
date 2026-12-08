@@ -1,0 +1,167 @@
+# vLLM Semantic Router (`vllm-sr` v0.5) runtime configuration for Step 4B deterministic routing.
+#
+# Validated against upstream `router-config-v0.5.schema.json`.
+# Keeps `router-config.yaml` as the offline policy spec evaluated by `check-routing-eval` (105 cases)
+# while mapping `local/auto` -> capability aliases -> live LiteLLM `provider_model_id`s without
+# touching the cluster's `litellm-config` ConfigMap.
+version: v0.5
+tag: bakuran-step4b-deterministic
+
+global:
+  router:
+    headers:
+      debug: any
+
+entrypoints:
+  - api: chat
+    model_names:
+      - local/auto
+      - auto
+    recipe: bakuran-default
+    default: true
+
+providers:
+  defaults:
+    model: local/chat-quality
+  models:
+    - name: local/chat-quality
+      provider_model_id: bakuran-qwen4-xtx
+      api_format: openai
+      backend_refs:
+        - name: litellm-chat-quality
+          endpoint: litellm.ai-gateway.svc.cluster.local:4000
+          protocol: http
+          provider: openai
+          weight: 1
+    - name: local/workers
+      provider_model_id: bakuran-gemma4-26b
+      api_format: openai
+      backend_refs:
+        - name: litellm-workers
+          endpoint: litellm.ai-gateway.svc.cluster.local:4000
+          protocol: http
+          provider: openai
+          weight: 1
+    - name: local/screening
+      provider_model_id: bakuran-gemma4-26b
+      api_format: openai
+      backend_refs:
+        - name: litellm-screening
+          endpoint: litellm.ai-gateway.svc.cluster.local:4000
+          protocol: http
+          provider: openai
+          weight: 1
+    - name: local/chat-fast
+      provider_model_id: bakuran-gemma4-26b
+      api_format: openai
+      backend_refs:
+        - name: litellm-chat-fast
+          endpoint: litellm.ai-gateway.svc.cluster.local:4000
+          protocol: http
+          provider: openai
+          weight: 1
+    - name: local/vision
+      provider_model_id: bakuran-gemma4-26b
+      api_format: openai
+      backend_refs:
+        - name: litellm-vision
+          endpoint: litellm.ai-gateway.svc.cluster.local:4000
+          protocol: http
+          provider: openai
+          weight: 1
+    - name: cloud/deepseek-fallback
+      provider_model_id: deepseek-chat
+      api_format: openai
+      backend_refs:
+        - name: litellm-deepseek
+          endpoint: litellm.ai-gateway.svc.cluster.local:4000
+          protocol: http
+          provider: openai
+          weight: 1
+
+recipes:
+  - name: bakuran-default
+    description: Bakuran deterministic Phase-1 routing policy (Step 4B, zero ML weights on CPU).
+    signals:
+      keywords:
+        - name: secrets_cue
+          description: Prompt contains credential/secret markers — never route to cloud.
+          operator: OR
+          method: regex
+          case_sensitive: false
+          keywords:
+            - "BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY"
+            - "bws-access-token"
+            - "CREDENTIALS\\.md"
+            - "\\b(gho_|ghp_|github_pat_|sk-[A-Za-z0-9]{12,})\\b"
+            - "kubeconfig"
+      context:
+        - name: cold_long_prompt
+          description: Prompt above Radiance 2.6.0 ~14.6k cold-prompt ceiling.
+          min_tokens: "14000"
+        - name: short_request
+          description: Short simple chat request eligible for fast lane.
+          max_tokens: "1500"
+      conversation:
+        - name: has_tools
+          feature:
+            type: exists
+            source:
+              type: tool_definition
+      input_modality:
+        - name: has_image
+          modality: image
+    decisions:
+      - name: secrets-cue-force-local-workers
+        priority: 100
+        rules:
+          operator: AND
+          conditions:
+            - type: keyword
+              name: secrets_cue
+        modelRefs:
+          - model: local/workers
+        algorithm:
+          type: static
+      - name: multimodal-image-vision
+        priority: 90
+        rules:
+          operator: AND
+          conditions:
+            - type: input_modality
+              name: has_image
+        modelRefs:
+          - model: local/vision
+        algorithm:
+          type: static
+      - name: cold-long-prompt-bypass-xtx-ceiling
+        priority: 80
+        rules:
+          operator: AND
+          conditions:
+            - type: context
+              name: cold_long_prompt
+        modelRefs:
+          - model: local/workers
+        algorithm:
+          type: static
+      - name: interactive-tools-quality
+        priority: 50
+        rules:
+          operator: AND
+          conditions:
+            - type: conversation
+              name: has_tools
+        modelRefs:
+          - model: local/chat-quality
+        algorithm:
+          type: static
+      - name: default-chat-quality
+        priority: 10
+        rules:
+          operator: AND
+          conditions: []
+        modelRefs:
+          - model: local/chat-quality
+        algorithm:
+          type: static
