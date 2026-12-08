@@ -1,4 +1,10 @@
-# A4500 concurrent MoE engine (`local/workers`, `local/vision`, and XTX failover) on vLLM.
+# A4500 concurrent MoE engine (`local/workers` and XTX failover) on vLLM.
+#
+# Measured 2026-12-08 on `malunggay-ai`: `dhruvil237/gemma-4-26B-A4B-it-W4A16` (15.66 GB) loaded
+# 15.1 GiB in vLLM and OOM'd at 0.95 util (`allocate 512 MiB, free 405 MB`; needs ~23.5 GiB vs
+# A4500's 19.34 GiB usable). Replaced with `openai/gpt-oss-20b` (native MXFP4, 21B/3.6B MoE)
+# using verified Ampere sm_86 flags (`--dtype float16`, `--kv-cache-dtype auto`, `--enforce-eager`).
+# Alternative for long-context + high batching: 12B QAT w4a16 (~7 GB).
 #
 # Uses the exact vLLM image digest already cached on `malunggay-ai`, with `runtimeClassName: nvidia`
 # (per #352) and PVC `models` (complies with `inference` namespace `baseline` PodSecurity).
@@ -14,8 +20,7 @@ metadata:
     app: vllm-moe
     tier: ai-platform
 spec:
-  # Inert on apply until `bench/shortlist-train` (train-v5) releases the A4500 and Step 3
-  # head-to-head benchmark settles Gemma 4 26B-A4B INT4/AWQ vs gpt-oss-20b MXFP4.
+  # Inert on apply until Step 3B benchmarks `openai/gpt-oss-20b` MXFP4 vs 12B QAT w4a16 on the A4500.
   replicas: 0
   strategy:
     type: Recreate
@@ -34,13 +39,18 @@ spec:
           image: docker.io/vllm/vllm-openai:v0.34.0@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
           args:
             - --model
-            - Intel/gemma-4-26B-A4B-it-int4-mixed-AutoRound
+            - openai/gpt-oss-20b
             - --served-model-name
             - local/workers
             - --host
             - 0.0.0.0
             - --port
             - "8000"
+            - --dtype
+            - float16
+            - --kv-cache-dtype
+            - auto
+            - --enforce-eager
             - --gpu-memory-utilization
             - "0.90"
             - --max-model-len
@@ -48,7 +58,7 @@ spec:
             - --enable-prefix-caching
             - --enable-auto-tool-choice
             - --tool-call-parser
-            - hermes
+            - openai
           env:
             - name: HF_HOME
               value: /models/hf-cache
