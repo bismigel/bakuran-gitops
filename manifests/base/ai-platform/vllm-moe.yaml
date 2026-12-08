@@ -33,6 +33,7 @@ spec:
         app: vllm-moe
         tier: ai-platform
     spec:
+      enableServiceLinks: false
       runtimeClassName: nvidia
       containers:
         - name: vllm

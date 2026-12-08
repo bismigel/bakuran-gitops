@@ -3,7 +3,8 @@
 # GTX 1660 Super (`--device cuda`, upgrading embeddings to bge-m3) in Step 5.
 #
 # Resource share on malunggay-ai (7000m CPU / 25.93 GiB RAM Allocatable after #106):
-#   requests: 250m CPU (3.6%), 768Mi RAM (2.9%) | limits: 1500m CPU, 2Gi RAM
+#   requests: 250m CPU (3.6%), 1536Mi RAM (5.9%) | limits: 1500m CPU, 4Gi RAM
+#   (bge-reranker-v2-m3 FP32 weights alone are ~2.27 GB; 2Gi OOMKilled during warmup)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -44,6 +45,8 @@ spec:
             - cpu
             - --engine
             - torch
+            - --batch-size
+            - "8"
           ports:
             - name: http
               containerPort: 7997
@@ -55,10 +58,10 @@ spec:
           resources:
             requests:
               cpu: 250m
-              memory: 768Mi
+              memory: 1536Mi
             limits:
               cpu: 1500m
-              memory: 2Gi
+              memory: 4Gi
           startupProbe:
             httpGet:
               path: /health

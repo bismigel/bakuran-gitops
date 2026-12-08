@@ -25,6 +25,7 @@ spec:
         app: speaches
         tier: ai-platform
     spec:
+      enableServiceLinks: false
       initContainers:
         - name: init-cache
           image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8

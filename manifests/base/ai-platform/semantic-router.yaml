@@ -113,6 +113,7 @@ spec:
         app: vllm-semantic-router
         tier: ai-platform
     spec:
+      enableServiceLinks: false
       containers:
         - name: extproc
           image: ghcr.io/vllm-project/semantic-router/extproc:latest@sha256:a138b9d6f4a7707cdad65a515b82c17965dfa5f5256a19e1033b8e20bc715b25
@@ -203,6 +204,7 @@ spec:
         app: envoy-ai-router
         tier: ai-platform
     spec:
+      enableServiceLinks: false
       containers:
         - name: envoy
           image: docker.io/envoyproxy/envoy:v1.33.2@sha256:e2baf0b155d0f54881b54621fdd997e3ec81dc6454f299d4e590afe18256a176
