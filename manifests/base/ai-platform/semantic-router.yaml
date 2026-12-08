@@ -50,6 +50,16 @@ data:
                                   "@type": type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute
                                   disabled: true
                     http_filters:
+                      - name: envoy.filters.http.header_mutation
+                        typed_config:
+                          "@type": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation
+                          mutations:
+                            request_mutations:
+                              - append:
+                                  header:
+                                    key: x-user-openai-key
+                                    value: "%REQ(authorization)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
                       - name: envoy.filters.http.ext_proc
                         typed_config:
                           "@type": type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor
