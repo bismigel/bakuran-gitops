@@ -1,0 +1,183 @@
+# The LiteLLM gateway's model catalog, declared.
+#
+# `ai-gateway` lives on the malunggay-ai cluster, which has **no ArgoCD** - every object there is applied by hand. Until
+# 2026-12-08 this ConfigMap existed only in the cluster, so a change to an alias (an address, a model id, a key reference)
+# showed up nowhere but in someone's shell history. This file is the declared copy: it is not wired to an Application, and
+# the apply path is `kubectl --kubeconfig ~/.kube/malunggay-ai.yaml apply -f manifests/base/ai-gateway/litellm-config.yaml`
+# followed by `rollout restart deploy/litellm` (LiteLLM reads the file only at start).
+#
+# Secrets are **references only** (`os.environ/…`), resolved from the `litellm-secrets` Secret and the per-host keys:
+#   STRATA_API_KEY, DEEPSEEK_API_KEY, GEMMA_VK_API_KEY, GAMING_API_KEY, QWEN4_XTX_API_KEY, GAMING_PC_API_KEY, LITELLM_MASTER_KEY
+#
+# The 21 aliases and what backs them (2026-12-08): the A4500's llama.cpp lanes in `inference` (gemma, qwen38-27b, gpt-oss,
+# qwen4, the lfm3/qwen3/gemma4-e4b/qwen35-4b/granite42b comparison lanes, the two screening arms), strata in `inference`
+# (coder, quick, inkling, local-coder, local-fast), the gaming PC's Radiance lane on static 192.168.10.86 (qwen4-xtx), and
+# DeepSeek for the metered opt-in fallback.
+#
+# Verify a change renders and matches what is live:
+#   kubectl --kubeconfig ~/.kube/malunggay-ai.yaml kustomize manifests/base/ai-gateway
+#   kubectl -n ai-gateway get cm litellm-config -o jsonpath='{.data.config\.yaml}' | diff - <(that output)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: ai-gateway
+  labels:
+    app: litellm
+    declared: "true"
+data:
+  config.yaml: |
+    model_list:
+      - model_name: bakuran-qwen38-coder
+        litellm_params:
+          model: openai/qwen3.8-flash-next-coder-iq1_m
+          api_base: http://strata.inference.svc.cluster.local:8000/v1
+          api_key: os.environ/STRATA_API_KEY
+      - model_name: bakuran-qwen38-quick
+        litellm_params:
+          model: openai/qwen3.8-flash-next-coder-iq1_m
+          api_base: http://strata.inference.svc.cluster.local:8000/v1
+          api_key: os.environ/STRATA_API_KEY
+      # Second, smaller model: 16 GB, fully resident in VRAM, 32k context, built for concurrency.
+      # Only one model is loaded at a time, so this 404s with a clear message while the coder MoE is serving.
+      # Switch: kubectl -n inference set env deploy/strata FAMILY=inkling-2-mini MODEL=SQ-15 CONTEXT=32k PARALLEL=8
+      - model_name: bakuran-inkling-mini
+        litellm_params:
+          model: openai/inkling-2-mini-sq-15
+          api_base: http://strata.inference.svc.cluster.local:8000/v1
+          api_key: os.environ/STRATA_API_KEY
+      # Cloud fallback models (opt-in only: reachable through bakuran-qwen38-coder-cloud).
+      - model_name: deepseek-flash
+        litellm_params:
+          model: deepseek/deepseek-chat
+          api_key: os.environ/DEEPSEEK_API_KEY
+      - model_name: deepseek-chat
+        litellm_params:
+          model: deepseek/deepseek-chat
+          api_key: os.environ/DEEPSEEK_API_KEY
+      # Same local model, but a consumer that picks THIS alias accepts a bounded wait and a
+      # metered cloud answer when the single local slot is busy. The plain alias never leaves the LAN.
+      - model_name: bakuran-qwen38-coder-cloud
+        litellm_params:
+          model: openai/qwen3.8-flash-next-coder-iq1_m
+          api_base: http://strata.inference.svc.cluster.local:8000/v1
+          api_key: os.environ/STRATA_API_KEY
+          timeout: 100
+      # Local GGUF lanes served by llama.cpp (llama.cpp deployments in ns inference).
+      # Only one model can hold the GPU, so an alias 404s while another lane is loaded.
+      - model_name: bakuran-gemma4-26b
+        litellm_params:
+          model: openai/gemma-4-26b
+          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+      - model_name: bakuran-qwen38-27b
+        litellm_params:
+          model: openai/qwen3.8-27b
+          api_base: http://llm-qwen38-27b.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+      - model_name: bakuran-gptoss-20b
+        litellm_params:
+          model: openai/gpt-oss-20b
+          api_base: http://llm-gptoss.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+      # Qwen4-35B-A3B (arch qwen4exp), needs llama.cpp b12973 or newer. 3B active of 35B, measured 93.5 tok/s
+      # decode on the A4500 at 32768 ctx, 19.1 GB VRAM. Needs the lane image at b12973: b12949 refuses the arch.
+      - model_name: bakuran-qwen4-35b-a3b
+        litellm_params:
+          model: openai/qwen4-35b-a3b
+          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+      # deprecated aliases (kept for older clients; remove after 20.10 lands)
+      - model_name: local-coder
+        litellm_params:
+          model: openai/qwen3.8-flash-next-coder-iq1_m
+          api_base: http://strata.inference.svc.cluster.local:8000/v1
+          api_key: os.environ/STRATA_API_KEY
+      - model_name: local-fast
+        litellm_params:
+          model: openai/qwen3.8-flash-next-coder-iq1_m
+          api_base: http://strata.inference.svc.cluster.local:8000/v1
+          api_key: os.environ/STRATA_API_KEY
+      # Second GPU host: RX 6750 XT over Vulkan, 32k ctx, one slot, IQ3_XXS (production is IQ4_NL).
+      # A different quant is a different reader, so this stays its own alias until the scores agree on real candidates.
+      # retired 2026-12-07: the 6750 XT build no longer exists (that host now runs radiance + qwen4 IQ4R v4).
+      # Kept as a name that resolves to the one gemma-4-26b lane, so an old client fails on availability, not a lie.
+      - model_name: bakuran-gemma4-26b-vk
+        litellm_params:
+          model: openai/gemma-4-26b
+          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 100
+      # v5 shapes arm (code-shaped tokens, accented employers): GGUF sha256 74c8d5f9… @ engine b12973.
+      - model_name: bakuran-qwen35-4b-screening-v5
+        litellm_params:
+          model: openai/qwen35-4b-screening-v5
+          api_base: http://llm-qwen35b-v5.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 120
+      # Release candidate for the screening scorer (shortlist-screening-model, GGUF Q4_K_M
+      # sha256 d1d0f2532b96dd9c…, engine b12973-59b716523). Its own alias on purpose: production depends on
+      # `bakuran-gemma4-26b`, and this model returns no usable evidence above ~3 000 characters - the refusal is the
+      # finding, so this alias is for measurement, not for the recruiter path.
+      - model_name: bakuran-qwen35-4b-screening-v2
+        litellm_params:
+          model: openai/qwen35-4b-screening-v2
+          api_base: http://llm-qwen35b-v2.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 120
+      # lab small-model comparison (503-friendly: a lane that is not loaded answers through the responder)
+      - model_name: bakuran-lfm3-17b
+        litellm_params:
+          model: openai/lfm3-1.7b
+          api_base: http://llm-lfm3.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 100
+      # lab small-model comparison (503-friendly: a lane that is not loaded answers through the responder)
+      - model_name: bakuran-qwen3-4b
+        litellm_params:
+          model: openai/qwen3-4b
+          api_base: http://llm-qwen34b.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 100
+      # lab small-model comparison (503-friendly: a lane that is not loaded answers through the responder)
+      - model_name: bakuran-gemma4-e4b
+        litellm_params:
+          model: openai/gemma-4-e4b
+          api_base: http://llm-gemmae4b.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 100
+      # lab small-model comparison (503-friendly: a lane that is not loaded answers through the responder)
+      - model_name: bakuran-qwen35-4b
+        litellm_params:
+          model: openai/qwen3.5-4b
+          api_base: http://llm-qwen35b.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 100
+      # lab small-model comparison (503-friendly: a lane that is not loaded answers through the responder)
+      - model_name: bakuran-granite42-3b
+        litellm_params:
+          model: openai/granite-4.2-3b
+          api_base: http://llm-granite42b.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 100
+      # RX 7900 XTX on the gaming host (.151/:20.51, port 8001): Qwen4-35B-A3B UD-IQ4_XS, 131072 ctx, 1 slot.
+      # Measured 2026-12-06: 166 tok/s decode, 3129 tok/s prefill, 7.9 s for a 3930-in/1100-out call.
+      # A separate alias from bakuran-qwen4-35b-a3b (A4500, Q3_K_XL) because a different quant is a different
+      # reader, and because this host is DHCP-addressed: repointing one alias must not silently move production.
+      - model_name: bakuran-qwen4-xtx
+        litellm_params:
+          model: openai/qwen4-35b-a3b-iq4r-v4
+          api_base: http://192.168.10.86:8000/v1
+          api_key: os.environ/GAMING_API_KEY
+          timeout: 300
+    general_settings:
+      master_key: os.environ/LITELLM_MASTER_KEY
+      database_url: os.environ/DATABASE_URL
+      store_model_in_db: true
+    litellm_settings:
+      callbacks: ["prometheus"]
+      drop_params: true
+    router_settings:
+      num_retries: 0
+      fallbacks:
+        - bakuran-qwen38-coder-cloud: [deepseek-flash]

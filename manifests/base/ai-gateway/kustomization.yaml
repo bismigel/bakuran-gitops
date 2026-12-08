@@ -1,0 +1,7 @@
+# `ai-gateway` is hand-applied on the malunggay-ai cluster (no ArgoCD there). This kustomization exists so the directory
+# can be rendered and diffed against the live objects:
+#   kubectl --kubeconfig ~/.kube/malunggay-ai.yaml apply -k manifests/base/ai-gateway
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - litellm-config.yaml
