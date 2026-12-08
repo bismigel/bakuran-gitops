@@ -26,6 +26,9 @@ spec:
         app: infinity
         tier: ai-platform
     spec:
+      # Disable legacy Kubernetes Service link env vars (`INFINITY_PORT=tcp://...`),
+      # which collide with infinity_emb's own `INFINITY_PORT` integer setting.
+      enableServiceLinks: false
       containers:
         - name: infinity
           image: docker.io/michaelf34/infinity:0.0.80-cpu@sha256:b9cb35a93a793a2808d5c1bd78ecafacc8c0dafb2e233f961b96e405b8bc4a30
@@ -47,6 +50,8 @@ spec:
           env:
             - name: HF_HOME
               value: /models/infinity-cache
+            - name: INFINITY_PORT
+              value: "7997"
           resources:
             requests:
               cpu: 250m
