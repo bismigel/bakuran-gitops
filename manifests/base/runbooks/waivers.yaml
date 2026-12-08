@@ -138,5 +138,6 @@ group:
   alerts:
   - MalunggayGPUTempHigh
   - MalunggayGPUECCUncorrectable
+  - MalunggayGPUVramHeadroomLow
   - MalunggayModelsDiskFillingUp
   - LiteLLMUpstreamAuthOrModelError

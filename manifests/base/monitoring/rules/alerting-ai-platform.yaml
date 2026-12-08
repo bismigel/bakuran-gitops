@@ -26,6 +26,17 @@ data:
             annotations:
               summary: "malunggay-ai GPU temperature stayed above 86 C for 10m (normal sustained QLoRA baseline is ~82 C)"
               runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygputemphigh"
+          - alert: MalunggayGPUVramHeadroomLow
+            # The lane-shape rule is 1 GiB of headroom; this fires at 1.5 GiB, i.e. before the margin is gone rather
+            # than after. It exists because an OOM *inside* llama.cpp does not present as something a client can
+            # recognise - on 2026-12-08 it presented as a hang, and a hang is indistinguishable from a broken client.
+            # Measured shape when this was added: gemma at -np 4 -c 262144 = 17 745 of 20 470 MiB used, 2 319 free.
+            expr: DCGM_FI_DEV_FB_FREE{job="malunggay-dcgm"} < 1536
+            for: 10m
+            labels: { severity: warning }
+            annotations:
+              summary: "malunggay-ai has under 1.5 GiB VRAM free for 10m (the lane-shape floor is 1 GiB; an OOM here presents as a hang)"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
           - alert: MalunggayGPUECCUncorrectable
             # Uncorrectable ECC remapped rows or row-remap failure risks silent tensor corruption.
             expr: |
