@@ -1,0 +1,74 @@
+# Least-privilege additive NetworkPolicies for Step 4B AI platform services in namespace `inference`.
+#
+# `inference` carries a namespace-wide `allow-litellm-only` policy that only permits TCP 8000
+# from `ai-gateway/app=litellm`. Without these additive rules, `envoy-ai-router` cannot reach
+# `vllm-semantic-router:50051` over ext_proc gRPC, and `litellm` cannot reach `infinity:7997`
+# or `envoy-ai-router:8899`. Existing `allow-litellm-only` is left untouched.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-envoy-to-vllm-sr
+  namespace: inference
+spec:
+  podSelector:
+    matchLabels:
+      app: vllm-semantic-router
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: envoy-ai-router
+      ports:
+        - protocol: TCP
+          port: 50051
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-litellm-to-ai-platform-ports
+  namespace: inference
+spec:
+  podSelector:
+    matchLabels:
+      app: infinity
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ai-gateway
+          podSelector:
+            matchLabels:
+              app: litellm
+        - podSelector:
+            matchLabels:
+              app: envoy-ai-router
+      ports:
+        - protocol: TCP
+          port: 7997
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-litellm-to-envoy-ai-router
+  namespace: inference
+spec:
+  podSelector:
+    matchLabels:
+      app: envoy-ai-router
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ai-gateway
+          podSelector:
+            matchLabels:
+              app: litellm
+      ports:
+        - protocol: TCP
+          port: 8899

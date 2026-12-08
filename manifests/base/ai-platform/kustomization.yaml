@@ -29,6 +29,7 @@ resources:
   - infinity.yaml
   - semantic-router.yaml
   - vllm-moe.yaml
+  - networkpolicy.yaml
 configMapGenerator:
   - name: vllm-sr-routing-policy
     namespace: inference

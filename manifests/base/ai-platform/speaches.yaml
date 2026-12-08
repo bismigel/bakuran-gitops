@@ -32,7 +32,7 @@ spec:
           command:
             - sh
             - -c
-            - mkdir -p /models/speaches-cache && chown 1000:1000 /models/speaches-cache
+            - mkdir -p /models/speaches-cache/hub && chown -R 1000:1000 /models/speaches-cache
           securityContext:
             runAsUser: 0
           volumeMounts:
