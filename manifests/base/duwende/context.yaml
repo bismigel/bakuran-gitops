@@ -608,11 +608,11 @@ data:
                       93.5 tok/s on the same model at 32 k and the 6750 XT did 71 tok/s on gemma.
           So the card swap is a **1.8x decode and a 131 k context on the same model**, i.e. it is now the
           fastest local lane in the estate and the A4500's qwen4 no longer needs to be the default.
-        - **Addresses are DHCP, not reserved**: wired `192.168.10.151` (`eno1`) and Wi-Fi
-          `192.168.20.51`, MAC `d8:5e:d3:8d:51:d2`. **Reserve one of the two in Kea** (pool is
+        - **Static since 2026-12-08**: wired `192.168.10.86` (`eno1`, set by hand, outside the Kea
+          pool) and Wi-Fi `192.168.20.51` (household VLAN only, out of band), MAC `d8:5e:d3:8d:51:d2`. **Reserve one of the two in Kea** (pool is
           `.150–.240`) or every consumer breaks when the lease moves — that is not hypothetical, see the
           next bullet. Since 2026-12-07 the gateway's only alias onto this host is `bakuran-qwen4-xtx`
-          (`http://192.168.10.151:8000/v1`); the two `bakuran-gemma4-26b*` aliases point at the A4500's
+          (`http://192.168.10.86:8000/v1`); the two `bakuran-gemma4-26b*` aliases point at the A4500's
           `llm-gemma4` lane instead, because this host no longer serves gemma at all.
         - Reaching it needs the host's own nftables rule: the box is default-deny and rejects every
           TCP port with `icmp-host-prohibited` (ICMP is answered, which is what makes a dead port look
@@ -658,7 +658,9 @@ data:
                       lower (2 970 vs 3 129) and the context is halved per slot (65 536 x 8 slots
                       instead of 131 072 x 1), which is a better trade for concurrent clients.
           The gateway wiring that goes with it: secret `gaming-pc` (`key`) -> env `GAMING_API_KEY`, and
-          `bakuran-qwen4-xtx` sends `model: openai/qwen4-35b-a3b-iq4r-v4` at `http://192.168.10.151:8000/v1`.
+          `bakuran-qwen4-xtx` sends `model: openai/qwen4-35b-a3b-iq4r-v4` at `http://192.168.10.86:8000/v1` (static since
+          2026-12-08; the gateway points at the **IP**, not a hostname, because a resolver in a lane's path is one more way for it
+          to fail at 03:00 - and because the ProtonVPN split rule is address-based).
           **`/health` is the only route that needs no key**, and it names what is resident:
           `{"status":"ok","models":{"qwen4-35b-a3b-iq4r-v4":"resident"}}` — use it as the canary before
           blaming a key.
