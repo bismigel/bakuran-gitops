@@ -1,0 +1,17 @@
+# hermes is gone (2026-12-09) but its data is not: this PVC is kept, declared, and annotated so a
+# sync can neither prune nor delete it. It held the agent's workspace and skills state. Decide what to
+# do with it deliberately - the estate's rule is that a PV is never deleted as a side effect of
+# removing a workload, and an orphaned claim with no manifest is how provenance gets lost.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hermes-data
+  namespace: duwende
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
