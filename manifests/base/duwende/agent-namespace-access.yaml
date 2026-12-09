@@ -52,9 +52,6 @@ subjects:
   - kind: ServiceAccount
     name: kubernetes-mcp
     namespace: duwende
-  - kind: ServiceAccount
-    name: hermes
-    namespace: duwende
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -86,9 +83,6 @@ subjects:
   #   User "system:serviceaccount:duwende:kubernetes-mcp" cannot create resource "pods/exec"
   - kind: ServiceAccount
     name: kubernetes-mcp
-    namespace: duwende
-  - kind: ServiceAccount
-    name: hermes
     namespace: duwende
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -122,9 +116,6 @@ subjects:
   - kind: ServiceAccount
     name: kubernetes-mcp
     namespace: duwende
-  - kind: ServiceAccount
-    name: hermes
-    namespace: duwende
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -157,9 +148,6 @@ subjects:
   - kind: ServiceAccount
     name: kubernetes-mcp
     namespace: duwende
-  - kind: ServiceAccount
-    name: hermes
-    namespace: duwende
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -191,9 +179,6 @@ subjects:
   #   User "system:serviceaccount:duwende:kubernetes-mcp" cannot create resource "pods/exec"
   - kind: ServiceAccount
     name: kubernetes-mcp
-    namespace: duwende
-  - kind: ServiceAccount
-    name: hermes
     namespace: duwende
 ---
 # duwende itself: the agent has to be able to run `curl` *from its own pod* to answer
@@ -224,7 +209,4 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: kubernetes-mcp
-    namespace: duwende
-  - kind: ServiceAccount
-    name: hermes
     namespace: duwende
