@@ -244,5 +244,19 @@ data:
       drop_params: true
     router_settings:
       num_retries: 0
+      # LOCAL FAILOVER (2026-12-09). Until now exactly one fallback existed and it was cloud-bound, so when the
+      # gaming PC (192.168.10.86) went away every `.86`-hosted group failed the request outright:
+      #   "model group 'bakuran-qwen4-xtx' failed ... and no fallback model"
+      # and EasyShortlist refused local-only screenings for 40 minutes while the in-cluster gemma lane sat idle
+      # and healthy (measured during the outage: bakuran-gemma4-26b answered 200 in 0.26s).
+      # The config already SAID this would happen ("when .86 sleeps, those fail fast while .85 lanes stay up") - the
+      # dependency was documented and not wired. These entries wire it, for availability only. Quality is the trade
+      # the owner accepted on 2026-12-09: a gemma-4-26b answer to a qwen4-35b question is a different reader, so a
+      # caller that must have qwen4 should pass a model that is live rather than rely on the fallback.
+      # NOT wired: local/vision. The only reachable alternative is the same gemma-4-26b text lane, and a text
+      # answer to an image request is a wrong answer that looks right - failing is the honest outcome there.
       fallbacks:
         - bakuran-qwen38-coder-cloud: [deepseek-flash]
+        - bakuran-qwen4-xtx: [bakuran-gemma4-26b]
+        - local/chat-quality: [local/workers]
+        - local/auto: [bakuran-gemma4-26b]
