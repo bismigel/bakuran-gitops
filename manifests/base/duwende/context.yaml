@@ -508,37 +508,39 @@ data:
     - **\*arrs** have no app-level auth (behind Access); `homepage`/`prometheus` are in
       the "Homelab Media" Access app. `status.bismigel.dev` is public.
     
-    ## Duwende (homelab agent / SRE)
+    ## The AI agent: pi over Telegram
     
-    A duwende is a small household spirit in Philippine folklore, a caretaker of the
+    *Duwende* is a small household spirit in Philippine folklore, a caretaker of the
     home and yard. The lab already has a bakuran, so its resident helper is named
-    Duwende. The namespace and ArgoCD app are being renamed to `duwende`; the
-    upstream workload and dashboard still use the Hermes name.
+    Duwende. The `duwende` namespace and ArgoCD app keep the name; the workload that
+    lived in them does not.
     
-    An AI agent with homelab access, deployed as a k3s workload.
-    It acts as the lab's SRE in the small sense: it watches, triages and reports,
-    and it proposes changes through pull requests. It does not apply cluster
-    changes or merge its own work.
+    The agent that answered as Duwende was a k3s Deployment called **hermes**
+    (`manifests/base/duwende/hermes.yaml`). It was **deleted on 2026-12-09**, together
+    with its dashboard; the `hermes-data` PVC was kept. What replaced it is not a
+    cluster workload at all:
     
-    - **Dashboard:** `agent.bismigel.dev` (Cloudflare Access + basic auth `admin`;
-      password in BWS `hermes-dashboard-password`).
-    - **Telegram:** same bot; allowlist `TELEGRAM_ALLOWED_USERS=607008268`.
-    - **Model:** DeepSeek `deepseek-chat` (`DEEPSEEK_API_KEY` from BWS) via a custom
-      OpenAI-compatible provider in `config.yaml`.
-    - **Tools:** **read-only** k8s (`homelab-agent-read` ClusterRole) + `GH_TOKEN`
-      (`gh`/`git push`) + MCP servers **kubernetes**, **media**, **prometheus** and
-      **github**. Cloudflare stays behind the read-only nginx sidecar
-      (`127.0.0.1:8788`, writes blocked).
-    - **Context:** the homelab docs are copied to `/opt/data` at startup
-      (`AGENTS.md`, `docs/reference/system.md`, …) and `SOUL.md` holds the operating rules.
-    - **Scheduled:** daily **08:00 America/Toronto** report → Telegram; the job is
-      seeded from `hermes-cron-seed` on a fresh PVC.
-    - **Guardrails:** read-only Kubernetes RBAC (no Secrets), Cloudflare writes
-      blocked by the GET-only sidecar, PR-only working rule backed by human review,
-      no secret logging, and human approval before destructive work. The GitHub
-      token is repo-scoped, but the PR-only rule is not a hard technical block.
-    - **State:** `/opt/data` on the `hermes-data` PVC (config, sessions, memory,
-      skills, cron); `hermes-config` seeds config/SOUL; included in R2 appdata backups.
+    - **Where:** a systemd *user* unit `pi-telegram` on the dev host `malunggay-ai`
+      (`.85`), declared in `bakuran-infra/hosts/malunggay-ai/dev.nix` with
+      `wantedBy = [ "default.target" ]`. Enabling it by hand once wrote a
+      `~/.config/systemd/user/` symlink that shadowed `/etc` and silently ignored
+      every later deploy — declare it, never `systemctl --user enable` it.
+    - **Telegram:** the one `getUpdates` poller for the bot; allowlist `607008268`.
+    - **Model:** `local/auto` — the estate's semantic router (`envoy-ai-router` →
+      `vllm-semantic-router` behind `llm.lan`), the same alias kagent uses, so the
+      bot follows whichever lane the router picks instead of pinning one backend.
+    - **Durable:** pi's session store lives in `~/pi-telegram-work`; each prompt runs
+      `pi -p --continue`, and `/new` in Telegram drops `--continue` to start fresh.
+    - **Shell:** the unit's PATH is set explicitly (`~/.local/bin`, the user profile,
+      `/run/current-system/sw/bin`, `/run/wrappers/bin`). A systemd user unit gets
+      coreutils and systemd only, so without it the bot answered and then failed
+      every tool with `command not found`.
+    - **No `cf-proxy` guard on that host.** Nothing on `.85` may write to Cloudflare:
+      the GET-only sidecar that protects the estate lives in the `duwende/hermes` pod,
+      which no longer exists. Cloudflare writes from an agent belong on a host with a
+      guard, or in a human's hands.
+    - **No dashboard:** `agent.bismigel.dev` has no Ingress behind it and was removed
+      from `ingress-host-check` and `homepage` on 2026-12-09.
     
     ## NixOS / deploy
     
@@ -843,11 +845,11 @@ data:
     | `argocd.bismigel.dev` | .82 → argocd | **Access** (24h) |
     | `longhorn.bismigel.dev` | .82 → longhorn | **Access** (24h) |
     | `private.bismigel.dev` | .82 → private-api | **Access** (24h) |
-    | `agent.bismigel.dev` | .82 → hermes:9119 | **Access** (24h) + Telegram |
     | `jellyfin.bismigel.dev` | ingress-nginx → jellyfin | **public** (own auth) |
     | `immich.bismigel.dev` | ingress-nginx → immich | **public** (own auth) |
     | `kavita` / `audiobookshelf`.bismigel.dev | ingress-nginx → books ns | **public** (own auth) |
     | `sonarr` / `radarr` / `prowlarr` / `bazarr`.bismigel.dev | ingress-nginx → media *arrs | **Access** (730h) |
+    | `holyarrs.bismigel.dev` | ingress-nginx-admin → holyarrs | **Access** (24h) |
     | `qbittorrent` / `sabnzbd`.bismigel.dev | ingress-nginx → download clients | **Access** (730h) |
     | `homepage` / `prometheus`.bismigel.dev | ingress-nginx → homepage / prometheus | **Access** (730h) |
     
@@ -2350,28 +2352,27 @@ data:
     increases, **bump it in the same commit**. Kube-state-metrics uses a dedicated
     least-privilege SA (no secret/configmap reads).
     
-    ## Hermes agent
+    ## The AI agent: pi over Telegram
     
-    Deployed by the `duwende` ArgoCD app (`manifests/duwende/hermes.yaml`; the
-    namespace/app name is historical).
+    The `duwende` workspace still exists; the hermes Deployment that gave it a
+    dashboard does not (deleted 2026-12-09, PVC kept). The agent now runs as a pi
+    session on the dev host, driven from Telegram:
     
     ```bash
-    POD=$(ssh ... .82 'k3s kubectl -n duwende get pod -l app=hermes -o jsonpath="{.items[0].metadata.name}"')
-    ssh ... .82 "k3s kubectl -n duwende exec $POD -c hermes -- hermes status"
-    ssh ... .82 "k3s kubectl -n duwende exec $POD -c hermes -- hermes cron list"
-    ssh ... .82 'k3s kubectl -n duwende rollout restart deployment/hermes'
+    # on malunggay-ai (.85), as labanos
+    systemctl --user status pi-telegram         # is it up; FragmentPath must be /etc/systemd/user/
+    journalctl --user -u pi-telegram -f         # prompts, tool calls, and the pi run's own output
+    systemctl --user restart pi-telegram        # after a deploy that changes the unit
     ```
     
-    - Dashboard `agent.bismigel.dev` (Cloudflare Access + basic auth `admin`;
-      password in BWS `hermes-dashboard-password`). API server is disabled.
-    - Telegram: same bot; allowlist `TELEGRAM_ALLOWED_USERS=607008268`.
-    - Model: DeepSeek `deepseek-chat` (custom OpenAI-compatible provider); MCP
-      servers: kubernetes, media, prometheus, github.
-    - Cloudflare stays read-only through the nginx sidecar (`127.0.0.1:8788`).
-    - Role: SRE in the small sense. It reports and triages, proposes pull requests,
-      and does not apply cluster changes.
-    - Data on the `hermes-data` PVC (`/opt/data`); `hermes-config` seeds config/SOUL,
-      `homelab-context` seeds the docs, `hermes-cron-seed` seeds the daily job.
+    - Declared in `bakuran-infra/hosts/malunggay-ai/dev.nix`; the `-model` flag there
+      is `local/auto`, the estate router, not a named lane.
+    - Telegram allowlist `607008268`; one `getUpdates` poller, so do not run a second.
+    - Session store in `~/pi-telegram-work` (that directory is the conversation's
+      memory); `/new` starts a fresh pi session.
+    - **Cloudflare writes are off the table on that host** — the read-only `cf-proxy`
+      sidecar went away with hermes. Propose such changes for a guarded host instead.
+    
   docs_guides_hosts.md: |
     ---
     type: guide
