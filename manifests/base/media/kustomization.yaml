@@ -18,7 +18,6 @@ resources:
   - jellyfin.yaml
   - qbittorrent.yaml
   - sabnzbd.yaml
-  - media-mcp.yaml
   - flaresolverr.yaml
   - recyclarr.yaml
   - prowlarr-definitions.yaml

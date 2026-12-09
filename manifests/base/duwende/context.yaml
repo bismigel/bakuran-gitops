@@ -416,7 +416,7 @@ data:
     
     ### `calamansi-intel` (.81): media node (part of the unified cluster)
     - k3s **server+worker** node (etcd member); media pods are pinned here by `nodeSelector`
-    - `media`: sonarr, radarr, prowlarr, bazarr, media-mcp · `downloads`: qbittorrent, sabnzbd · `default`: jellyfin
+    - `media`: sonarr, radarr, prowlarr, bazarr, holyarrs · `downloads`: qbittorrent, sabnzbd · `default`: jellyfin
     - `monitoring`: node-exporter + **kepler** (scraped by Prometheus)
     - `cloudflared` (NixOS service), one of the edge connectors
     - **Egress = Proton WireGuard full tunnel** (`proton0`, IPv4-only `0.0.0.0/0`): policy routing (`fwmark 0xca6c` → table 51820, plus `main suppress_prefixlength 0`) sends everything into the tunnel; a `/32` pin keeps the endpoint reachable outside it. There is **no fallback path** — if the tunnel stops passing data the node has no internet. Since 2026-10-28 the interface is owned by **`networking.wireguard`** (`modules/wireguard-native.nix`): the key comes from SOPS, the peer and endpoint from `bakuran.wireguard`, and `wireguard-reconcile.timer` still corrects live drift in place with `wg set`. There is **no `wg-quick` block and no boot seed** any more. Its two policy rules carry **explicit priorities** (`pref 32765` / `pref 32764`) — that is the fix for the seven 2026-10-25 outages, and `nix flake check` fails if they disappear. See **`docs/reference/network.md` §4/§7.1** and runbook 14.
@@ -779,7 +779,6 @@ data:
     | jellyfin | default | hostPort **8096** on `.81` (LAN) |
     | sonarr / radarr / prowlarr / bazarr | media | hostPort **8989 / 7878 / 9696 / 6767** on `.81` (LAN) |
     | qbittorrent / sabnzbd | downloads | hostPort **8081 / 8082** on `.81` (LAN) |
-    | media-mcp | media | 30097 (loopback NodePort) |
     | kepler | (host) | hostPort **9102** on every node (power/RAPL) |
     | ingress-nginx | ingress-nginx | 32080 (loopback; https dropped) |
     
