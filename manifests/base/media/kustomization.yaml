@@ -14,6 +14,7 @@ resources:
   - egress-probe.yaml
   - arr-auth.yaml
   - arr-stack.yaml
+  - holyarrs.yaml
   - jellyfin.yaml
   - qbittorrent.yaml
   - sabnzbd.yaml
