@@ -20,7 +20,21 @@ spec:
   description: "Starts one read-only diagnostic workflow by alert name, and nothing else"
   type: Declarative
   declarative:
-    deployment: {}
+    deployment:
+      env:
+        # Go (and the kagent image) honour SSL_CERT_FILE; Node tools honour NODE_EXTRA_CA_CERTS.
+        - name: SSL_CERT_FILE
+          value: /etc/ssl/malunggay/ca.crt
+        - name: NODE_EXTRA_CA_CERTS
+          value: /etc/ssl/malunggay/ca.crt
+      volumes:
+        - name: llm-ca
+          configMap:
+            name: kagent-llm-ca
+      volumeMounts:
+        - name: llm-ca
+          mountPath: /etc/ssl/malunggay
+          readOnly: true
     modelConfig: default-model-config
     systemMessage: |
       You start a diagnostic run for ONE alert in a three-node k3s homelab. You cannot fix anything; you can start a
