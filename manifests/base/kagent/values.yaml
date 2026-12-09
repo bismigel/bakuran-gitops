@@ -58,14 +58,14 @@ providers:
     provider: OpenAI
     # deepseek-chat took 30-120 s per round of tool calls and made one triage 3-6 minutes; pi runs on
     # deepseek-flash in this estate and answers in seconds. The model was the lever, not the prompt budget.
-    model: "deepseek-flash"
-    # Through the estate's own gateway instead of DeepSeek directly: one credential per consumer
-    # (ESO item `kagent-litellm-api`), the same path that already serves the local GPU lanes, and a
-    # budget/allowlist that lives in Litellm rather than in a key held by the whole namespace.
-    # Measured from this namespace on 2026-12-09: `deepseek-flash` 200 in 1.19 s through the
-    # gateway, and `bakuran-qwen4-xtx` (the .86 lane) 200 in 0.27 s, TTFT 159 ms.
-    # Model stays `deepseek-flash` here on purpose: this change moves the path, not the answer.
-    # Flipping to a local alias is a separate change, measured against the same triage prompts.
+    # `local/auto` = the estate's semantic router (envoy-ai-router -> vllm-semantic-router), which
+    # picks a local lane per request from its capability catalog. Chosen over pinning one alias so a
+    # prompt shaped differently (a long log, a short alert) can land on the lane that suits it, and
+    # because the router's own key is allowlisted to local models only - nothing here can silently
+    # spend on a cloud provider.
+    # Measured from this namespace on 2026-12-09: `local/auto` 200 in 0.66 s, router selected
+    # `local/chat-fast` (gemma-4-26b on .85). Pinned alternative: `bakuran-qwen4-xtx` (.86, 0.27 s).
+    model: "local/auto"
     apiKeySecretRef: kagent-litellm
     apiKeySecretKey: LITELLM_API_KEY
     config:
@@ -74,7 +74,10 @@ providers:
       # STRINGS, while maxTokens, n, seed and timeout are integers. An integer 0 for temperature rejected the
       # whole ModelConfig and the kagent Application retried five times with a message about a nil object.
       temperature: "0"
-      maxTokens: 900   # the ModelConfig field is `openAI.baseUrl`, camelCase
+      # Both lanes behind `local/auto` are reasoning models: 900 tokens ended a triage answer at
+      # finish_reason=length with empty content, which reads as a broken agent rather than a budget.
+      # 1800 leaves room for the thinking plus a two-sentence diagnosis.
+      maxTokens: 1800   # the ModelConfig field is `openAI.baseUrl`, camelCase
 
 # Observability, wired to the collector this cluster already runs.
 #
