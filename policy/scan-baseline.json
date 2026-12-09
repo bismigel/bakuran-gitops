@@ -82,12 +82,6 @@
       "CVE-2026-111497",
       "CVE-2026-31789"
     ],
-    "nousresearch/hermes-agent:stable": [
-      "CVE-2026-60002",
-      "CVE-2026-6653",
-      "CVE-2026-99083",
-      "CVE-2026-99362"
-    ],
     "otel/opentelemetry-collector-contrib:0.110.0": [
       "CVE-2025-68121",
       "CVE-2026-33186",
