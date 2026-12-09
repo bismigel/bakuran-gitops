@@ -170,7 +170,11 @@ data:
           model: openai/qwen4-35b-a3b-iq4r-v4
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
-          timeout: 300
+          # 60s, not 300s. Measured 2026-12-09: when .86 is up but not serving (mid-boot) the TCP connect
+          # hangs until the kernel gives up at ~127s, and every caller through this lane waits that out
+          # before any failover can fire. 60s still clears the worst legitimate case on this lane - 65 536
+          # tokens of cold prefill at ~2 970 tok/s is ~20s - with room for the answer on top.
+          timeout: 60
       # --- Step 4C capability catalog (`local/*`, gated by check-routing-eval --live: 84/84, 0.00% misroute, p95 38.0ms) ---
       # Dynamic semantic router (`envoy-ai-router` + `vllm-semantic-router`): uses a dedicated least-privilege
       # local-only virtual key (`ROUTER_LOCAL_API_KEY`, allowlisted strictly to `bakuran-qwen4-xtx` and
@@ -258,5 +262,8 @@ data:
       fallbacks:
         - bakuran-qwen38-coder-cloud: [deepseek-flash]
         - bakuran-qwen4-xtx: [bakuran-gemma4-26b]
+        # Screening: gemma-4-26b on the A4500 is the PRIMARY (that is what local/screening already
+        # targets above), and the gaming PC's qwen4 becomes its failover. Owner's decision 2026-12-09.
+        - local/screening: [bakuran-qwen4-xtx]
         - local/chat-quality: [local/workers]
         - local/auto: [bakuran-gemma4-26b]
