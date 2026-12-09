@@ -80,6 +80,15 @@ spec:
             - { name: PUID, value: "1000" }
             - { name: PGID, value: "1000" }
             - { name: TZ, value: "America/New_York" }
+            # HolyArrs refuses to save on a host it does not know ("this name can't be saved on
+            # holyarrs.bismigel.dev ... open it once by its IP address, then add the name under
+            # Settings > Sign-in"). That check exists to stop a host-header attack, so the fix is to
+            # declare the name rather than to click it in once. Comma separated; IPs and localhost are
+            # allowed by default, which is what the banner was telling the reader to use.
+            - { name: HOLYARRS_ALLOWED_HOSTS, value: "holyarrs.bismigel.dev" }
+            # The ingress is the reverse proxy, so the real client address has to be read from its
+            # headers; without this every request appears to come from the ingress pod.
+            - { name: HOLYARRS_TRUSTED_PROXIES, value: "10.42.0.0/16,10.43.0.0/16" }
           ports:
             - { name: http, containerPort: 6262 }
           volumeMounts:
