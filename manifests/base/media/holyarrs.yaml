@@ -57,6 +57,14 @@ spec:
     metadata:
       labels: { app: holyarrs }
     spec:
+      # A Service named `holyarrs` makes Kubernetes inject HOLYARRS_PORT, HOLYARRS_SERVICE_HOST and
+      # friends into every pod in the namespace - and this app reads HOLYARRS_PORT as *its own* listen
+      # port. Measured: the container aborted with
+      #   HOLYARRS_PORT="tcp://10.43.84.243:6262" is not a port number from 1 to 65535
+      # and the Deployment never became Ready, while the server-side dry-run was perfectly happy - an
+      # env collision is not a schema error. Service links are off: the pod needs DNS, nothing here
+      # consumes the injected variables.
+      enableServiceLinks: false
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
