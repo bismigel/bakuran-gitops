@@ -1,0 +1,131 @@
+# HolyArrs 1.3.32 — one app replacing sonarr + radarr + prowlarr + bazarr.
+#
+# WHY IT IS HERE: those four pods cost 777 MiB and four logins/API keys; this one measured 111 MiB
+# and one login when run as a trial on .81 (2026-12-09). Go, AGPL-3.0, matches ADR 0016.
+#
+# WHAT IS DECLARED AND WHAT IS NOT — read this before expecting a working app.
+# The workload is declared: image, storage, mounts, service, ingress. The app's *settings* are not,
+# and cannot be, in this file: HolyArrs creates its owner account on the first visit (its documented
+# design — there is no default password and no config-file bootstrap). Sources, downloaders and
+# folders are then set in that session. So a sync lands an app that is running and empty, which is
+# harmless but is not "configured".
+#
+# Two ways to close that gap, neither in this commit:
+#   - a seed Job against its API (`POST /api/v1/auth/setup`, then `/api/v1/sources`,
+#     `/api/v1/library-folders`, and the downloader endpoint), with the Prowlarr key and the
+#     downloader password read in-cluster rather than typed; or
+#   - its own "Import from my apps", which reads Sonarr/Radarr/Prowlarr once and changes nothing.
+#
+# THREE THINGS MEASURED ON A TRIAL RUN (2026-12-09) that a reader should not have to rediscover:
+#   1. It REGISTERS with https://api.holyarrs.com on first boot (`metadata: this install registered
+#      with the metadata server`), before any configuration. That is an outbound dependency of the
+#      app that replaces Sonarr; it can be pointed at your own server, but the default is the
+#      author's, funded by sponsors.
+#   2. Plugins run WITHOUT resource caps in this cluster: "this system cannot apply the memory,
+#      process and CPU caps to plugins (no writable, delegated cgroup v2)". The container limit below
+#      bounds the pod, not a plugin that spawns its own work.
+#   3. The image has no shell — `kubectl exec -- sh` will not work. Use `/holyarrs doctor`,
+#      `/holyarrs logs`, `/holyarrs reset-owner` inside the container.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: holyarrs-config
+  namespace: media
+  annotations:
+    # Same treatment as every other config claim in this stack: a sync must never prune it.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: holyarrs
+  namespace: media
+spec:
+  replicas: 1
+  # ReadWriteOnce config on longhorn: two pods cannot mount it, and a rolling update would overlap.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: holyarrs }
+  template:
+    metadata:
+      labels: { app: holyarrs }
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: holyarrs
+          # Pinned by digest, like the rest of the estate: the scan ratchet needs it, and `latest`
+          # would move the app that runs the library without a diff.
+          # 1.3.32, amd64, pushed 2026-12-08 (hub.docker.com).
+          image: holyarrs/holyarrs@sha256:f6d1d03373463a198ca9cf1591f731b0164c6b422e8d0529d67935ecface0a2e
+          env:
+            # Must match the owner of the media export, or imports fail with permission denied.
+            # Measured on the NFS mount: /downloads is 1000:1000.
+            - { name: PUID, value: "1000" }
+            - { name: PGID, value: "1000" }
+            - { name: TZ, value: "America/New_York" }
+          ports:
+            - { name: http, containerPort: 6262 }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            # One export, mounted ONCE, library folders as subPaths of it (ADR 0011): a subPath mount
+            # is a separate NFS mount, so `link()` sees different vfsmounts and every import becomes
+            # a copy. Point HolyArrs at /downloads/tv, /downloads/movies — not subPath mounts.
+            - { name: media, mountPath: /downloads }
+          readinessProbe:
+            httpGet: { path: /login, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: { path: /login, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            failureThreshold: 5
+          resources:
+            requests: { cpu: 25m, memory: 96Mi }
+            # Measured 111 MiB idle. The ceiling bounds the app, not a plugin (see the note above).
+            limits: { memory: 512Mi }
+      volumes:
+        - name: config
+          persistentVolumeClaim: { claimName: holyarrs-config }
+        - name: media
+          nfs:
+            server: 192.168.10.82
+            path: /mnt/media
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: holyarrs
+  namespace: media
+spec:
+  selector: { app: holyarrs }
+  ports:
+    - { name: http, port: 6262, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: holyarrs
+  namespace: media
+spec:
+  ingressClassName: nginx-admin
+  rules:
+    - host: holyarrs.bismigel.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: holyarrs
+                port: { name: http }
