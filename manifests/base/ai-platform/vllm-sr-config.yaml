@@ -47,7 +47,7 @@ providers:
             header: Authorization
             prefix: ""
     - name: local/workers
-      provider_model_id: bakuran-gemma4-26b
+      provider_model_id: bakuran-qwen4-xtx
       api_format: openai
       backend_refs:
         - name: litellm-workers
@@ -59,7 +59,7 @@ providers:
             header: Authorization
             prefix: ""
     - name: local/screening
-      provider_model_id: bakuran-gemma4-26b
+      provider_model_id: bakuran-qwen4-xtx
       api_format: openai
       backend_refs:
         - name: litellm-screening
@@ -71,7 +71,7 @@ providers:
             header: Authorization
             prefix: ""
     - name: local/chat-fast
-      provider_model_id: bakuran-gemma4-26b
+      provider_model_id: bakuran-qwen4-xtx
       api_format: openai
       backend_refs:
         - name: litellm-chat-fast
