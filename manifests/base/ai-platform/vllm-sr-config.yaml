@@ -59,7 +59,10 @@ providers:
             header: Authorization
             prefix: ""
     - name: local/screening
-      provider_model_id: bakuran-qwen4-xtx
+      # gemma-4-26b, matching the litellm definition of the same alias (llm-gemma4) and the owner's decision on
+      # 2026-12-09 that screening is scored by gemma with qwen4 as the failover. This mapping said
+      # bakuran-qwen4-xtx, so local/auto sent screening to the opposite lane from a direct call of the same name.
+      provider_model_id: bakuran-gemma4-26b
       api_format: openai
       backend_refs:
         - name: litellm-screening
@@ -160,9 +163,13 @@ recipes:
             - "\\b(gho_|ghp_|github_pat_|sk-[A-Za-z0-9]{12,})\\b"
             - "kubeconfig"
       context:
-        - name: cold_long_prompt
-          description: Cold prompt above Radiance 2.6.0 ~14.6k cold-prompt ceiling.
-          min_tokens: "14000"
+        # The `cold_long_prompt` trigger lived here until 2026-12-09: it fired above 14 000 tokens to bypass a
+        # cold-prompt ceiling that Radiance 2.6.0 no longer has (measured: needle recall at 26 010 / 51 994 /
+        # 68 206 cold tokens, and an 84 049-token cold prompt answered in 12.9s). It routed via local/workers,
+        # which the router maps to bakuran-qwen4-xtx - the same lane as the default - so it was a no-op that
+        # would have become a hidden reader switch the day anyone repointed local/workers (gemma, at the litellm
+        # layer). Removed rather than re-thresholded: above Radiance's 126 976 declared context the litellm
+        # fallback bakuran-qwen4-xtx -> bakuran-gemma4-26b already hands the prompt to the 262 144-token lane.
         - name: short_request
           description: Short simple chat request eligible for fast lane.
           max_tokens: "400"
@@ -231,17 +238,6 @@ recipes:
               name: warm_cache
         modelRefs:
           - model: local/chat-quality
-        algorithm:
-          type: static
-      - name: cold-long-prompt-bypass-xtx-ceiling
-        priority: 80
-        rules:
-          operator: AND
-          conditions:
-            - type: context
-              name: cold_long_prompt
-        modelRefs:
-          - model: local/workers
         algorithm:
           type: static
       - name: worker-tenant-concurrent
