@@ -1,0 +1,37 @@
+# The heavy lane's runner config: the SAME file as `forgejo-runner-config`, with two lines changed.
+#
+# WHY A SECOND COPY: forgejo-runner advertises the labels from `runner.labels` in this file, not from the
+# `--labels` argument at registration (measured 2026-12-10: the heavy pod registered with `--labels "heavy:host"` and
+# still logged `with labels: [in-cluster]`, because the shared config said so). A Deployment cannot have a different
+# value for one key of a shared ConfigMap, so the lane needs its own.
+#
+# THE TWO DIFFERENCES ARE THE WHOLE POINT and nothing else may drift:
+#   runner.labels     ["in-cluster:host"]  ->  ["heavy:host"]   a separate label, so `runs-on: heavy` selects this pod
+#   runner.capacity   2                    ->  1                heavy work is exclusive; two eleven-minute builds on one
+#                                                               node is the collision this lane exists to avoid
+# If the shared config changes (timeouts, cache dir, capacity reasoning), change this file the same way. It is a copy,
+# and copies drift - that is the price of `runs-on` needing a per-pod label.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forgejo-runner-config-heavy
+  namespace: forgejo
+data:
+  config.yml: |
+    log:
+      level: info
+    runner:
+      file: /data/.runner
+      # ONE job at a time on the heavy lane: it is pinned to sitaw for its cores, and two concurrent heavy jobs would
+      # recreate the contention the lane exists to remove.
+      capacity: 1
+      timeout: 30m
+      fetch_timeout: 5m
+      fetch_interval: 3s
+      labels:
+        - "heavy:host"
+    cache:
+      enabled: true
+      dir: /data/cache
+    host:
+      workdir_parent: /data/work

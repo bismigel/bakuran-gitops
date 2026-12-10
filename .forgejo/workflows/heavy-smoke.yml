@@ -1,0 +1,21 @@
+# Proves the heavy lane is reachable: dispatch it by hand, read where it ran.
+#
+# `workflow_dispatch` only, deliberately: nothing runs this on a push, so it costs nothing when idle and it cannot
+# become part of the merge gate by accident. It exists because "the pod is Running" is not the same claim as "a job
+# labelled heavy lands on it" - the label is advertised by the runner's CONFIG file, not by the register argument, and
+# this file's sibling (heavy-config.yaml) exists precisely because that distinction bit.
+name: heavy-smoke
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  where:
+    runs-on: heavy
+    timeout-minutes: 5
+    steps:
+      - name: Say where this ran
+        run: |
+          echo "ran on host: $(hostname)"
+          echo "cores visible: $(nproc)"
+          echo "labels the runner advertises are in its config, so reaching this line is the proof"

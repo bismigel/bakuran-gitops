@@ -92,7 +92,7 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: forgejo-runner-config
+            name: forgejo-runner-config-heavy
         - name: data
           emptyDir:
             sizeLimit: 20Gi
