@@ -121,7 +121,7 @@ spec:
         # Registration writes /data/.runner. Doing it in an init container means a pod that is restarted does not need
         # anybody to remember a command - and a runner whose token was revoked re-registers instead of failing silently.
         - name: register
-          image: forgejo.forgejo.svc:3000/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
+          image: git.bismigel.dev/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -147,7 +147,7 @@ spec:
             - { name: config, mountPath: /etc/runner }
       containers:
         - name: runner
-          image: forgejo.forgejo.svc:3000/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
+          image: git.bismigel.dev/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
           # Measured in the pod on 2026-11-16: the runner image carries git and bash, and none of the rest.
           #   * python3 + py3-yaml - every checker in these repos is python3
           #   * nodejs - `actions/checkout` and every other action/* is a JavaScript action; without node the job
