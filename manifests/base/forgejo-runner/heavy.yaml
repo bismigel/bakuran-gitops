@@ -43,7 +43,7 @@ spec:
         fsGroup: 1000
       initContainers:
         - name: register
-          image: forgejo.forgejo.svc:3000/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
+          image: git.bismigel.dev/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -69,7 +69,7 @@ spec:
             - { name: config, mountPath: /etc/runner }
       containers:
         - name: runner
-          image: forgejo.forgejo.svc:3000/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
+          image: git.bismigel.dev/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
           securityContext:
             runAsUser: 0
           command: ["/bin/sh", "-c"]
