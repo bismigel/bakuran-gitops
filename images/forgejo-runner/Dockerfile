@@ -52,15 +52,35 @@ USER root
 #
 # Deliberately NOT here, with the reason: kubeconform (no Alpine package; its half is the kustomize render), nix
 # (a decision about what the runner's job is, not a package to add).
+#
+# PIPELINE UP TO PARITY (2026-12-10). The Deployment's entrypoint installs three packages this list did not have,
+# because the two lists drifted: `postgresql-pgvector` (the RLS suite needs CREATE EXTENSION vector, and only a
+# superuser with the extension's files can do that - the Alpine package pulls the postgresql18 server it was built
+# against), `age` (the backup/restore canary skips itself without it, and a skipped canary reads as a passing one),
+# and `tini` (the runner's PID 1 now, so a cancelled job's daemonised postgres is reaped and signalled instead of
+# accumulating - 292 zombies were measured in one pod on 2026-12-09). Switching the Deployment to this image
+# without these three would have silently lost the DB suite, the canary and the reaper.
+#
+# `postgresql18-pgvector` does NOT exist in any Alpine branch (checked with `apk search -x` in a live runner);
+# `postgresql-pgvector` is the only name, and it is what brings the pg18 server.
 RUN apk add --no-cache \
         python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark \
-        postgresql16 \
+        postgresql16 postgresql-pgvector age tini \
  && curl -sfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
       | tar -xz -C /usr/local/bin trivy \
  && trivy --version \
  && npm install -g --no-audit --no-fund --omit=optional "renovate@${RENOVATE_VERSION}" \
  && renovate --version \
  && rm -rf /var/cache/apk/* /root/.npm
+
+# A missing tool is a broken IMAGE, not a slow start. Asserted at build time so the failure lands here instead of
+# inside a job six weeks later, where it reads as "the checks are broken".
+RUN for t in python3 go node npm yamllint curl jq kustomize hugo pandoc kubectl buildah age tini trivy renovate \
+               pg_ctl psql; do \
+      command -v "$t" >/dev/null || { echo "missing tool: $t" >&2; exit 1; }; \
+    done \
+ && test -x "$(ls /usr/lib/postgresql/18/bin/pg_ctl 2>/dev/null | head -1)" \
+ && echo "toolset complete, postgresql18 present for pgvector"
 
 # Provenance, printed by the workflow that builds this image: which commit produced the toolchain under every job.
 LABEL org.opencontainers.image.title="bakuran CI runner" \
