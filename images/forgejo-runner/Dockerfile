@@ -73,16 +73,20 @@ RUN apk add --no-cache \
  && renovate --version \
  && rm -rf /var/cache/apk/* /root/.npm
 
-# A missing tool is a broken IMAGE, not a slow start. Asserted at build time so the failure lands here instead of
-# inside a job six weeks later, where it reads as "the checks are broken".
-RUN for t in python3 go node npm yamllint curl jq kustomize hugo pandoc kubectl buildah age tini trivy renovate \
-               pg_ctl psql; do \
+# A missing tool is a broken IMAGE, not a slow start - and an assertion that fails silently is worse than none.
+# Version 1 of this asserted `test -x /usr/lib/postgresql/18/bin/pg_ctl`, which is the DEBIAN layout: on Alpine,
+# pg_ctl is /usr/libexec/postgresql18/pg_ctl and psql is /usr/bin/psql. The `$(ls ...)` came back empty, `test -x ""`
+# returned false, and the build died with no message at all - which cost a 2.5-minute build to discover.
+# It now checks what actually matters (the pgvector files a migration needs) and says so when it fails.
+RUN set -e; \
+    for t in python3 go node npm yamllint curl jq kustomize hugo pandoc kubectl buildah age tini trivy renovate \
+             pg_ctl psql; do \
       command -v "$t" >/dev/null || { echo "missing tool: $t" >&2; exit 1; }; \
-    done \
- && test -x "$(ls /usr/lib/postgresql/18/bin/pg_ctl 2>/dev/null | head -1)" \
- && echo "toolset complete, postgresql18 present for pgvector"
+    done; \
+    ls /usr/share/postgresql*/extension/vector.control >/dev/null 2>&1 \
+      || { echo "pgvector extension files missing: the RLS suite's CREATE EXTENSION vector would fail" >&2; exit 1; }; \
+    echo "toolset complete: $(pg_ctl --version | head -1); pgvector files present"
 
-# Provenance, printed by the workflow that builds this image: which commit produced the toolchain under every job.
 LABEL org.opencontainers.image.title="bakuran CI runner" \
       org.opencontainers.image.description="forgejo-runner 13 + the estate's check toolset, baked in" \
       org.opencontainers.image.source="https://git.bismigel.dev/bismigel/bakuran-gitops" \
