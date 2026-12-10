@@ -1,8 +1,17 @@
-# OpenAI-compatible Voice server (`local/stt` faster-whisper INT8 + `local/tts` Kokoro-82M ONNX).
-# Runs on CPU during Step 4B (identical API contracts), then flips to GTX 1660 Super in Step 5.
+# OpenAI-compatible Voice server (`local/stt` faster-whisper + `local/tts` Kokoro-82M ONNX).
+# Step 5 (2026-12-10): the GTX 1660 Super is installed, so this is on the card instead of the CPU.
 #
-# Resource share on malunggay-ai (7000m CPU / 25.93 GiB RAM Allocatable after #106):
-#   requests: 500m CPU (7.1%), 1Gi RAM (3.9%) | limits: 2000m CPU, 2560Mi RAM
+# WHICH CARD, AND WHY BY INDEX: the node publishes CDI devices `0`, `1`, `all` - there are no UUID device
+# names, so the pin is an index (`NVIDIA_VISIBLE_DEVICES=1`). Index is not self-evidently stable across a PCI
+# reorder, so an init container asserts the attached card IS the 1660 Super and fails loudly rather than
+# quietly running voice on the A4500, where the gemma lane holds 17.7 of 20 GB.
+#
+# No `nvidia.com/gpu` request on purpose: capacity is 2 and gemma takes 1, so a request for the remaining slot
+# is handed to whichever card the device plugin picks next - possibly the A4500 again after a gemma restart.
+# The two lanes share the 1660 Super by CDI pinning instead; VRAM budget is documented in ai-platform.md.
+#
+# Resource share on malunggay-ai (7000m CPU / 25.93 GiB RAM Allocatable after #106): the CPU share is no
+# longer the point; the RAM limit rises because the models and the CUDA context live in host RAM too.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -12,7 +21,7 @@ metadata:
     app: speaches
     tier: ai-platform
 spec:
-  # Step 4B: enabled on CPU (zero GPU impact); flips to GTX 1660 Super in Step 5.
+  # Step 5: on the GTX 1660 Super (6 GB), sharing it with the Vela classifier lane.
   replicas: 1
   strategy:
     type: Recreate
@@ -25,32 +34,45 @@ spec:
         app: speaches
         tier: ai-platform
     spec:
+      runtimeClassName: nvidia
       enableServiceLinks: false
       initContainers:
         - name: init-cache
-          image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+          image: ghcr.io/speaches-ai/speaches:0.8.3-cuda-12.6.3@sha256:c0da392c37e76a01ba479239b43124c67baf8913ae0f491071d6ac544641dad7
           command:
             - sh
             - -c
-            - mkdir -p /models/speaches-cache/hub && chown -R 1000:1000 /models/speaches-cache
+            - |
+              set -eu
+              # The pin is a CDI index (0/1/all); make a wrong card a crash, not a silent regression.
+              nvidia-smi -L | grep -q 'GTX 1660 SUPER' || { echo "assert-gpu: expected the GTX 1660 SUPER, got:"; nvidia-smi -L; exit 1; }
+              mkdir -p /models/speaches-cache/hub && chown -R 1000:1000 /models/speaches-cache
           securityContext:
             runAsUser: 0
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "1"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: compute,utility
           volumeMounts:
             - name: models
               mountPath: /models
       containers:
         - name: speaches
-          image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+          image: ghcr.io/speaches-ai/speaches:0.8.3-cuda-12.6.3@sha256:c0da392c37e76a01ba479239b43124c67baf8913ae0f491071d6ac544641dad7
           ports:
             - name: http
               containerPort: 8000
           env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "1"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: compute,utility
             - name: WHISPER__INFERENCE_DEVICE
-              value: cpu
+              value: cuda
+            # Turing (SM 7.5) has FP16; int8_float16 is the fast, accurate default for whisper on it.
             - name: WHISPER__COMPUTE_TYPE
-              value: int8
-            - name: WHISPER__CPU_THREADS
-              value: "2"
+              value: int8_float16
             - name: HF_HOME
               value: /models/speaches-cache
             - name: XDG_CACHE_HOME
@@ -61,7 +83,7 @@ spec:
               memory: 1Gi
             limits:
               cpu: "2"
-              memory: 2560Mi
+              memory: 6Gi
           startupProbe:
             httpGet:
               path: /health
