@@ -1,0 +1,101 @@
+# The HEAVY lane: one runner pinned to sitaw-amd, registered with the label `heavy`, for work that must not queue
+# behind - or in front of - a thirty-second check.
+#
+# WHY IT EXISTS, measured 2026-12-09: the three general runners sit one per node and the nodes are not equivalent.
+# patola was at 113% of its 3500m allocatable and calamansi at 93%, while sitaw-amd sat at 21% of 11.5 cores. A
+# `go test ./...` plus a Postgres plus an image build on a starved node is what turned a 75-second suite into a
+# 30-minute timeout (bismigel/easyshortlist #989). Workflows opt in with `runs-on: heavy`; everything that is fast
+# stays on `in-cluster`.
+#
+# WHY A SECOND DEPLOYMENT AND NOT A FOURTH REPLICA: the runner's labels come from `forgejo-runner register` at pod
+# start, so a replica cannot have different labels from its siblings. Until 2026-12-10 that would have meant
+# duplicating a 200-line install script - two declarations of one toolset, drifting exactly the way the image and
+# the Deployment already had. With the toolset baked into the image the entrypoint is six lines, so the duplicate
+# is honest: same image digest, same config, different node and different labels.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forgejo-runner-heavy
+  namespace: forgejo
+  labels:
+    app.kubernetes.io/name: forgejo-runner-heavy
+spec:
+  replicas: 1
+  # Recreate, not RollingUpdate: one pod, and a heavy job should not be run twice in parallel during a rollout.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo-runner-heavy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: forgejo-runner-heavy
+    spec:
+      # The node with the cores. Pinned by hostname on purpose: this lane's whole point is that it lands where the
+      # CPU is, and an anti-affinity across nodes cannot express "only the big one".
+      nodeSelector:
+        kubernetes.io/hostname: sitaw-amd
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        fsGroup: 1000
+      initContainers:
+        - name: register
+          image: ghcr.io/bismigel/forgejo-runner@sha256:a6332d2c51765d4407cb33171bb402b113a4f7f9328958bda3b27fd8b5ae92f3
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              if [ -s /data/.runner ]; then
+                echo "already registered; leaving the state file alone"
+                exit 0
+              fi
+              forgejo-runner register --no-interactive \
+                --instance "http://forgejo.forgejo.svc.cluster.local:3000" \
+                --token "$REGISTRATION_TOKEN" \
+                --name "heavy-sitaw" \
+                --labels "heavy:host" \
+                --config /etc/runner/config.yml
+          env:
+            - name: REGISTRATION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo-runner-registration
+                  key: token
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: config, mountPath: /etc/runner }
+      containers:
+        - name: runner
+          image: ghcr.io/bismigel/forgejo-runner@sha256:a6332d2c51765d4407cb33171bb402b113a4f7f9328958bda3b27fd8b5ae92f3
+          securityContext:
+            runAsUser: 0
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              pkill -f 'postgres.*pgci' 2>/dev/null || true
+              rm -rf /data/pgci/* /data/work/* 2>/dev/null || true
+              exec /sbin/tini -g -- forgejo-runner daemon --config /etc/runner/config.yml
+          resources:
+            # A 100m request: this lane is idle most of the time and its LIMIT is what bounds a build. 6 CPU against
+            # sitaw's 11.5 cores leaves room for the rest of the node; the general runners stay at 2 because their
+            # nodes are already full (see runner.yaml).
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 6, memory: 8Gi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: config, mountPath: /etc/runner }
+            - { name: build-scratch, mountPath: /var/lib/containers }
+      volumes:
+        - name: config
+          configMap:
+            name: forgejo-runner-config
+        - name: data
+          emptyDir:
+            sizeLimit: 20Gi
+        - name: build-scratch
+          emptyDir:
+            sizeLimit: 30Gi
