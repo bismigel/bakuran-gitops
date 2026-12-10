@@ -200,7 +200,7 @@ spec:
               # stays for everything that already uses it and PG18 comes in beside it: a job that installs the
               # extension takes its binaries from /usr/lib/postgresql/18/bin, not /usr/lib/postgresql/16/bin.
               n=0
-              until apk update >/dev/null 2>&1 && apk add --no-cache python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark postgresql16 postgresql-pgvector age >/dev/null; do
+              until apk update >/dev/null 2>&1 && apk add --no-cache python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark postgresql16 postgresql-pgvector age tini >/dev/null; do
                 n=$((n+1))
                 if [ "$n" -ge 6 ]; then
                   echo "apk add failed after $n attempts; refusing to run a runner without its tools" >&2
@@ -229,7 +229,22 @@ spec:
               # pod they lived in is the only thing that would have. `-mmin +120` keeps the scratch of a job that
               # is running right now; `|| true` because a cleanup that fails is not a reason to refuse to run CI.
               find /tmp /var/lib/containers -maxdepth 1 \( -name 'checks-*' -o -name 'ci-*' -o -name 'guards-go-*' -o -name 'es-*' \) -mmin +120 -exec rm -rf {} + 2>/dev/null || true
-              exec forgejo-runner daemon --config /etc/runner/config.yml
+              # A CANCELLED JOB LEAVES ITS DATABASE CLUSTER RUNNING. Measured 2026-12-10 in this pod:
+              # 4 stale /data/pgci clusters, 32 postgres processes and 292 zombies, all competing for the
+              # same 2 CPUs that the next job needs. The runner cannot hook "job finished", so the sweep
+              # happens at container start, which is the only moment this container is certainly alone.
+              # `pkill -f pgci` rather than `pkill postgres`: a job's own server dies with the job, and
+              # matching the data directory keeps this from touching anything the runner itself needs.
+              pkill -f 'postgres.*pgci' 2>/dev/null || true
+              rm -rf /data/pgci/* 2>/dev/null || true
+              rm -rf /data/work/* 2>/dev/null || true
+
+              # TINI AS PID 1, and `-g` on purpose. forgejo-runner was PID 1, and a PID 1 that is not an
+              # init does not reap: the pod had accumulated 292 zombie [git]/[postgres] processes by
+              # 2026-12-10, each holding a PID slot and its parent's memory. `-g` also makes tini signal
+              # the whole process GROUP on cancellation, which is what kills a job's daemonised postgres
+              # instead of orphaning it into the next run.
+              exec /sbin/tini -g -- forgejo-runner daemon --config /etc/runner/config.yml
           env:
             - name: TRIVY_VERSION
               value: "0.76.2"
