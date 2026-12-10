@@ -4,8 +4,10 @@
 # --config manifests/base/ai-platform/router-config.yaml` (105 synthetic cases, hard privacy
 # invariants). Mounted into `vllm-semantic-router` via kustomize `configMapGenerator`.
 #
-# Cold-prompt ceiling note: see `homelab-context/docs/reference/inventory.md` (2026-12-07)
-# for the external Radiance lane's cold-prompt boundary.
+# Cold-prompt note: the external Radiance lane's cold-prompt boundary (2026-12-07) is RESOLVED as of
+# 2026-12-09 - see `homelab-context/docs/reference/inventory.md`. Measured: needle recall at 26 010 / 51 994 /
+# 68 206 cold tokens and an 84 049-token cold prompt in 12.9s on the 126 976-token build. Do not reintroduce a
+# size trigger to bypass it; above the declared context the litellm fallback already reaches the 262k lane.
 
 version: "1"
 
