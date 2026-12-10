@@ -649,16 +649,18 @@ data:
                       from `/home/halaman/.config/radiance/api-key` and execs
                       `build/bin/radiance --config /home/halaman/radiance/radiance.yaml`
             config    `server: port 8000, api-key-env RADIANCE_API_KEY`; one model
-                      `qwen4-35b-a3b-iq4r-v4` = `/mnt/win-ssd/LLM/qwen4-35b-a3b-iq4r-v4-davetha.rad`,
-                      `kv-cache-dtype i8`, `max-model-len 65536`, `max-num-seqs 8`, `placement all_vram`
-            /props    `radiance 2.6.0`, `n_ctx 65536`, `total_slots 8`, vision+video on, audio off
+                      `qwen4-35b-a3b-iq4r-v4` = `/mnt/win-ssd/LLM/qwen4-35b-a3b-iq4r-v4-new.rad`
+                      (was `-davetha.rad`; the file changed 2026-12-09), `kv-cache-dtype i8`,
+                      `max-model-len 126976`, `max-num-seqs 4`, `placement all_vram`
+            /props    `radiance 2.6.0`, `n_ctx 126976`, `total_slots 4`, vision+video on, audio off
             model id  the **exact** id is required: `qwen4-35b-a3b` answers
                       `404 no model '…' is served here (serving: qwen4-35b-a3b-iq4r-v4)`
-            measured  real shape (4 123 in / 377 out, 2026-12-07): **wall 2.5 s, TTFT 1.4 s
-                      (prefill ~2 970 tok/s), decode ~346 tok/s**, tool calls honoured. Against the
-                      old IQ4_XS engine's 166 tok/s decode that is **2.1x decode**; prefill is slightly
-                      lower (2 970 vs 3 129) and the context is halved per slot (65 536 x 8 slots
-                      instead of 131 072 x 1), which is a better trade for concurrent clients.
+            measured  **2026-12-09 on the `-new.rad` build, through llm.lan: prefill ~6 500 tok/s
+                      COLD** (84 049-token prompt with no reusable prefix, 12.9 s wall) and **decode
+                      ~290-300 tok/s** (300 tokens in 1.06 s). The 2026-12-07 shape below measured
+                      2 970 / 346 on the previous file, so prefill roughly doubled and decode held.
+                      Doubling the context halved the slots: 126 976 x 4 = 507 904 tokens of KV,
+                      against 65 536 x 8 = 524 288 - nearly the same VRAM, half the concurrency.
           The gateway wiring that goes with it: secret `gaming-pc` (`key`) -> env `GAMING_API_KEY`, and
           `bakuran-qwen4-xtx` sends `model: openai/qwen4-35b-a3b-iq4r-v4` at `http://192.168.10.86:8000/v1` (static since
           2026-12-08; the gateway points at the **IP**, not a hostname, because a resolver in a lane's path is one more way for it
@@ -670,6 +672,20 @@ data:
           answering milliseconds earlier, because the default-deny nftables throttles a sweep. Probe
           named ports, or scan slowly.
     
+        - **RESOLVED 2026-12-09: the cold-prompt ceiling below is gone.** The owner applied exactly the sequence this
+          entry prescribed - `max-num-seqs: 8 -> 4` to free KV, then a bigger batch budget, then the `-new.rad` file -
+          and moved the declared context to **126 976 x 4 slots**. Re-measured through `llm.lan` the same day, with a
+          needle in the last line and thinking off so recall could not hide behind a token budget:
+            prompt  6 522 tok  recalled the needle
+            prompt 13 018 tok  recalled
+            prompt 26 010 tok  recalled
+            prompt 51 994 tok  recalled
+            prompt 68 206 tok  recalled
+          and a 84 049-token COLD prompt (unique text, no reusable prefix) returned 200 in 12.9 s. The old rule of
+          thumb - "tell clients 12 000 tokens per cold call" - is therefore **wrong**; large cold documents are fine,
+          up to at least 68 k measured and 126 976 declared. Not yet sampled: a cold prompt above 68 k, and behaviour
+          with all four slots busy (the earlier failure mode was contention, not size).
+          The 2026-12-07 finding, kept because it explains why the shape changed:
         - **2026-12-07: 65 536 is the declared context, but a COLD request tops out near 14 600 tokens.** Measured on the
           live server, cold = no prefix cache (`cache 0` in its log):
             prompt 14 617 tok  ok, 0.2 s idle / 5.1 s under load (reproduced twice)
