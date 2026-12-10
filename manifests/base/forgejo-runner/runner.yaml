@@ -108,9 +108,6 @@ spec:
       # ("the runner is a pod with the default service account and no RBAC - that is a security property worth keeping");
       # this makes it true at the pod, not only at the role.
       automountServiceAccountToken: false
-      # The runner image is in the estate's own registry, which is private: kubelet needs the reader credential.
-      imagePullSecrets:
-        - name: forgejo-registry-pull
       # NO nodeSelector. It existed because a local-path volume pinned the pod there, and the two volumes
       # are now emptyDirs - leaving the selector behind is the fourth version of the same mistake: the pod is
       # told to spread across hosts and told to sit on one, and the scheduler reports "1 node didn't match
@@ -121,7 +118,7 @@ spec:
         # Registration writes /data/.runner. Doing it in an init container means a pod that is restarted does not need
         # anybody to remember a command - and a runner whose token was revoked re-registers instead of failing silently.
         - name: register
-          image: git.bismigel.dev/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
+          image: data.forgejo.org/forgejo/runner:13@sha256:a8543a45fe62bebef0534d5c223cf485d3294e6dd2e42a82dbcbfd40c54a6a22
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -147,7 +144,7 @@ spec:
             - { name: config, mountPath: /etc/runner }
       containers:
         - name: runner
-          image: git.bismigel.dev/bismigel/forgejo-runner@sha256:82e81ed8f097c8a329ce6654bf6d33251abd38174fb41a579b6abc73673df232
+          image: data.forgejo.org/forgejo/runner:13@sha256:a8543a45fe62bebef0534d5c223cf485d3294e6dd2e42a82dbcbfd40c54a6a22
           # Measured in the pod on 2026-11-16: the runner image carries git and bash, and none of the rest.
           #   * python3 + py3-yaml - every checker in these repos is python3
           #   * nodejs - `actions/checkout` and every other action/* is a JavaScript action; without node the job
@@ -175,23 +172,85 @@ spec:
           # repository puts in them; the pod is the boundary, not the uid.
           securityContext:
             runAsUser: 0
-          # Nothing is installed here any more: the toolset is baked into the image (images/forgejo-runner/Dockerfile,
-          # built by .forgejo/workflows/runner-image.yml and pinned above by digest). What this container start still
-          # owes is the two things that are about THIS pod rather than the toolchain.
           command: ["/bin/sh", "-c"]
           args:
             - |
-              set -eu
-              # A cancelled job leaves its database cluster running: its trap fires on EXIT, not on SIGTERM, and a
-              # SIGKILL cannot be trapped at all. Measured 2026-12-09 in one runner: 4 stale /data/pgci clusters and
-              # 32 postgres processes, all competing with the next job for the same 2 CPUs. The start of a container
-              # is the only moment it is certainly alone.
+              set -e
+              # Retried, because a fresh pod starts its first apk before the pod's DNS and egress rules are
+              # programmed: the index then looks empty, apk reports "no such package" for a list of packages that
+              # exist, and `set -e` kills the container. That is the observed crash loop (exit 14, 8 restarts):
+              # each restart repeated the same race, and every task assigned to a dying pod stayed "running"
+              # forever, so a build silently never happened. The same command succeeds a minute later, which is
+              # what the retries buy. A real outage still fails, only after ~40s of trying.
+              # apk update MUST come first and be retried together with the add: the runner image ships a stale
+              # baked-in index, so `apk add` alone reports "no such package" for packages that exist (python3,
+              # py3-yaml, yamllint, postgresql16) and never recovers, because add does not refresh the index. A
+              # fresh index fetch is what actually makes the packages resolvable.
+              #
+              # `age` is for the backup/restore canary: without it that step skipped itself on every run, and a
+              # skipped canary reads as a passing one in the job list. One package, no wrapper.
+              # pgvector is here for the DB suite, not for production: a migration needs `CREATE EXTENSION vector`,
+              # which is not a trusted extension, so the extension's files have to exist in the server's own
+              # sharedir and only a superuser can install it — a CI container can be that superuser, it just cannot
+              # supply the files. Alpine packages no per-major pgvector: community carries exactly one,
+              # `postgresql-pgvector`, and it tracks the branch default, which on this image (Alpine 3.24) is
+              # `postgresql18` — measured 2026-12-04 with `apk add --simulate postgresql-pgvector` in a live runner
+              # (it pulls postgresql18-client, postgresql18 and postgresql-pgvector). There is no
+              # `postgresql16-pgvector` in v3.23, v3.24 or edge (checked against each branch's APKINDEX), so PG16
+              # stays for everything that already uses it and PG18 comes in beside it: a job that installs the
+              # extension takes its binaries from /usr/lib/postgresql/18/bin, not /usr/lib/postgresql/16/bin.
+              n=0
+              until apk update >/dev/null 2>&1 && apk add --no-cache python3 py3-yaml go nodejs npm yamllint curl jq kustomize hugo pandoc kubectl buildah netavark postgresql16 postgresql-pgvector age tini >/dev/null; do
+                n=$((n+1))
+                if [ "$n" -ge 6 ]; then
+                  echo "apk add failed after $n attempts; refusing to run a runner without its tools" >&2
+                  exit 1
+                fi
+                echo "apk add failed (attempt $n), retrying in 10s" >&2
+                sleep 10
+              done
+              # trivy is not packaged by Alpine, so it is fetched at container start from a pinned release. The pin
+              # matters: an unpinned scanner turns into a scan that fails on a day nobody changed this repository.
+              if [ ! -x /usr/local/bin/trivy ]; then
+                curl -sfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+                  | tar -xz -C /usr/local/bin trivy
+              fi
+              # Renovate, at container start rather than baked in. The built image (images/forgejo-runner/, which
+              # carries it properly) fails its build on this node -- buildah's vfs driver and a large npm tree --
+              # so the weekly sweep would otherwise have no binary to run. This is the same shape as trivy above:
+              # pinned, guarded, and installed only when absent. Move it into the image once that build is green.
+              if [ ! -x /usr/local/bin/renovate ]; then
+                npm install -g --no-audit --no-fund --omit=optional "renovate@${RENOVATE_VERSION}" >/dev/null 2>&1 \
+                  || echo "renovate install failed; the weekly sweep will not run" >&2
+              fi
+              # Stale scratch, swept at start. A job that is cancelled or killed leaves its work directories behind
+              # (`checks-*` from the checks image extraction, `ci-*` from the other workflows, `guards-go-*` from
+              # the guards build, `es-*` from every buildah invocation), and nothing else ever removes them - the
+              # pod they lived in is the only thing that would have. `-mmin +120` keeps the scratch of a job that
+              # is running right now; `|| true` because a cleanup that fails is not a reason to refuse to run CI.
+              find /tmp /var/lib/containers -maxdepth 1 \( -name 'checks-*' -o -name 'ci-*' -o -name 'guards-go-*' -o -name 'es-*' \) -mmin +120 -exec rm -rf {} + 2>/dev/null || true
+              # A CANCELLED JOB LEAVES ITS DATABASE CLUSTER RUNNING. Measured 2026-12-10 in this pod:
+              # 4 stale /data/pgci clusters, 32 postgres processes and 292 zombies, all competing for the
+              # same 2 CPUs that the next job needs. The runner cannot hook "job finished", so the sweep
+              # happens at container start, which is the only moment this container is certainly alone.
+              # `pkill -f pgci` rather than `pkill postgres`: a job's own server dies with the job, and
+              # matching the data directory keeps this from touching anything the runner itself needs.
               pkill -f 'postgres.*pgci' 2>/dev/null || true
-              rm -rf /data/pgci/* /data/work/* 2>/dev/null || true
-              # tini as PID 1, with -g: a PID 1 that is not an init does not reap (292 zombies were measured), and
-              # -g makes a cancellation signal the whole process group, which is what takes a job's daemonised
-              # postgres down with it.
+              rm -rf /data/pgci/* 2>/dev/null || true
+              rm -rf /data/work/* 2>/dev/null || true
+
+              # TINI AS PID 1, and `-g` on purpose. forgejo-runner was PID 1, and a PID 1 that is not an
+              # init does not reap: the pod had accumulated 292 zombie [git]/[postgres] processes by
+              # 2026-12-10, each holding a PID slot and its parent's memory. `-g` also makes tini signal
+              # the whole process GROUP on cancellation, which is what kills a job's daemonised postgres
+              # instead of orphaning it into the next run.
               exec /sbin/tini -g -- forgejo-runner daemon --config /etc/runner/config.yml
+          env:
+            - name: TRIVY_VERSION
+              value: "0.76.2"
+            - name: RENOVATE_VERSION
+              value: "45.4.0"
+
           resources:
             # 10m of CPU request, not 100m (2026-12-01). A CI runner is idle most of the
             # time and bursty when it is not: the *limit* is what bounds a build (2 CPU), and
