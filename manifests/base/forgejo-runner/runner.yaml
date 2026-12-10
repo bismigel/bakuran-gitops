@@ -86,6 +86,17 @@ spec:
       # possible - free a node, then fill it.
       maxSurge: 0
       maxUnavailable: 1
+      # ROLLING THIS DEPLOYMENT KILLS WHATEVER JOB IS RUNNING. Measured 2026-12-10: a rollout during an app image
+      # build ended it with "context canceled, signal: killed" (bismigel/easyshortlist task 6408, 04:49:11Z), and
+      # the workflow had to be re-dispatched by hand. Two reasons, both deliberate:
+      #   * terminationGracePeriodSeconds defaults to 30, and no build finishes in 30 s;
+      #   * tini forwards SIGTERM to the whole process GROUP (-g), which is what makes a cancellation take a job's
+      #     daemonised postgres with it - the 4 orphaned clusters measured earlier - but means the job does not get
+      #     to finish either.
+      # So: announce a rollout if CI is busy, or wait for an idle window; and re-dispatch anything it kills, because
+      # Forgejo marks the task failed rather than re-queueing it. The -g/-grace trade is worth revisiting with a
+      # canary job rather than on a hunch: without -g a completed job could drain gracefully, but cancellation would
+      # leave its database behind again unless the startup sweep is the only backstop.
   selector:
     matchLabels:
       app.kubernetes.io/name: forgejo-runner
