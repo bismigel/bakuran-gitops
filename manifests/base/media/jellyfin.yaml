@@ -216,6 +216,11 @@ spec:
             - name: JELLYFIN_PublishedServerUrl
               value: "https://jellyfin.bismigel.dev"
           resources:
+          # NO CPU LIMIT, on purpose. jellyfin is pinned to the QSV node by homelab.io/qsv=true and is the largest
+          # CPU consumer in the estate while it transcodes (measured 1538m on patola, 2026-12-10, which is real
+          # work: this cluster has no hardware video DEcoding, so decode is software). A CPU limit here does not
+          # free the node, it turns a node-pressure problem into a playback problem - the fix for node pressure is
+          # placement (see forgejo-runner/heavy.yaml for the pattern), not a limit on the media server.
             requests:
               # A CPU request, not just a memory one: without it the scheduler treats Jellyfin as a 0-CPU
               # pod, so nothing reserves capacity for transcodes and it loses every CPU contention fight.
