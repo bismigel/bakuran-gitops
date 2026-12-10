@@ -44,14 +44,17 @@ jobs:
           {
             export BUILDAH_ISOLATION=chroot TMPDIR=/var/lib/containers/tmp
             mkdir -p "$TMPDIR"
-            # The in-cluster name, http on 5000: a build that depends on Cloudflare is a build that fails whenever
-            # the edge is unhappy.
+            # GHCR, not the estate's own registry, and the reason is measured: containerd cannot pull from Forgejo's
+            # registry at all. It answers 401 with a Bearer challenge, containerd asks for the token ANONYMOUSLY,
+            # and gives up when that 401s - the same request WITH basic auth returns 200. A node-level
+            # registries.yaml would fix scheme and name resolution but not that, so the pull would still fail after
+            # three k3s restarts. GHCR is ordinary HTTPS, so the credential rides in the pod's imagePullSecret.
             echo "$PKG_TOKEN" | buildah --storage-driver vfs login \
-              --tls-verify=false --username bismigel --password-stdin forgejo.forgejo.svc:3000
+              --username bismigel --password-stdin ghcr.io
             buildah --storage-driver vfs bud -q --format oci -t "forgejo-runner:${tag}" \
               -f images/forgejo-runner/Dockerfile images/forgejo-runner
-            buildah --storage-driver vfs push --format oci --tls-verify=false --digestfile /tmp/pushed.digest \
-              "forgejo-runner:${tag}" "forgejo.forgejo.svc:3000/bismigel/forgejo-runner:${tag}"
+            buildah --storage-driver vfs push --format oci --digestfile /tmp/pushed.digest \
+              "forgejo-runner:${tag}" "ghcr.io/bismigel/forgejo-runner:${tag}"
           } > /tmp/push.log 2>&1 || { echo "push failed:"; tail -30 /tmp/push.log >&3; exit 1; }
           echo "pushed bismigel/forgejo-runner:${tag}"
           # The digest is the thing a consumer pins, and printing it in the run summary is how it gets into the
