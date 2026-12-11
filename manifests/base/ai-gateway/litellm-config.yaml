@@ -68,9 +68,16 @@ data:
       # Only one model can hold the GPU, so an alias 404s while another lane is loaded.
       - model_name: bakuran-gemma4-26b
         litellm_params:
-          model: openai/gemma-4-26b
-          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
-          api_key: "none"
+          # Interim (owner decision 2026-12-10): the A4500's gemma lane is scaled to 0 so the whole
+          # card is free for the asset pipeline. This name keeps answering from the gaming PC's
+          # qwen4 until an eval picks the replacement - honest about itself, not a silent quality
+          # swap: gemma scored 95 on a CV and this reader is unmeasured on the 18-case set.
+          # With the card freed this is the ONLY local screening backend, so .86 sleeping is a
+          # lane outage (lane-closed 503), not a failover.
+          model: openai/qwen4-35b-a3b-iq4r-v4
+          api_base: http://192.168.10.86:8000/v1
+          api_key: os.environ/GAMING_API_KEY
+          timeout: 120
       - model_name: bakuran-qwen38-27b
         litellm_params:
           model: openai/qwen3.8-27b
@@ -209,9 +216,15 @@ data:
       # Deterministic screening alias pinned to the eval-verified A4500 reader (never routed through local/auto).
       - model_name: local/screening
         litellm_params:
-          model: openai/gemma-4-26b
-          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
-          api_key: "none"
+          # Interim (owner decision 2026-12-10): the A4500's gemma lane is scaled to 0 so the whole
+          # card is free for the asset pipeline. This name keeps answering from the gaming PC's
+          # qwen4 until an eval picks the replacement - honest about itself, not a silent quality
+          # swap: gemma scored 95 on a CV and this reader is unmeasured on the 18-case set.
+          # With the card freed this is the ONLY local screening backend, so .86 sleeping is a
+          # lane outage (lane-closed 503), not a failover.
+          model: openai/qwen4-35b-a3b-iq4r-v4
+          api_base: http://192.168.10.86:8000/v1
+          api_key: os.environ/GAMING_API_KEY
           timeout: 300
       # Temporary fast-lane target on A4500 4x64k until Step 5 installs the RX 6750 XT.
       - model_name: local/chat-fast
@@ -261,9 +274,10 @@ data:
       # answer to an image request is a wrong answer that looks right - failing is the honest outcome there.
       fallbacks:
         - bakuran-qwen38-coder-cloud: [deepseek-flash]
-        - bakuran-qwen4-xtx: [bakuran-gemma4-26b]
-        # Screening: gemma-4-26b on the A4500 is the PRIMARY (that is what local/screening already
-        # targets above), and the gaming PC's qwen4 becomes its failover. Owner's decision 2026-12-09.
-        - local/screening: [bakuran-qwen4-xtx]
         - local/chat-quality: [local/workers]
-        - local/auto: [bakuran-gemma4-26b]
+        # REMOVED 2026-12-10, owner decision (the A4500 was freed for the asset pipeline): the entries
+        # `bakuran-qwen4-xtx -> bakuran-gemma4-26b` and `local/screening -> bakuran-qwen4-xtx`. Both
+        # screening names now target the gaming PC's qwen4 directly, and a failover that points at a lane
+        # with no pods is not a failover: it costs 120 s of dropped SYNs before failing (measured 136 s for
+        # a 16-token reply). The `bakuran-gemma4-26b` entry is likewise gone - the name itself now resolves
+        # to qwen4, so a self-fallback would only mask .86 being down.
