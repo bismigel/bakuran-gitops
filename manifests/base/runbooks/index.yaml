@@ -33,6 +33,7 @@ data:
   EasyShortlistLLMLocalRefused: "action=- where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistllmlocalrefused"
   EasyShortlistLLMOutputTokensJumped: "action=- where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistllmoutputtokensjumped"
   EasyShortlistLaneCanaryDrift: "action=- where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistlanecanarydrift"
+  EasyShortlistLaneCanaryStale: "action=easyshortlist-lane-canary-stale where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistlanecanarystale"
   EasyShortlistLeakBlock: "action=easyshortlist-leak-block where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistleakblock"
   EasyShortlistRedactionLeak: "action=easyshortlist-leak-block where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistleakblock"
   EasyShortlistScoreDisagreement: "action=- where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistscoredisagreement"
