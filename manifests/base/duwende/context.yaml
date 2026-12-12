@@ -1845,6 +1845,16 @@ data:
       `.81`. If `.81` boots first, `mnt-remote82-*.mount` fails, the mergerfs pool
       does not mount, and Kavita/LazyLibrarian stay in `ContainerCreating`. Remount
       the remote branches, restart `mnt-media.mount`, then restart those pods.
+    5. **The router's dead-man's switch has been stuck "down" since 2026-11-24, so internet outages
+       produce no alert** (measured 2026-12-12). `/usr/local/etc/homelab-heartbeat.sh` on `gw-opnsense`
+       still probes the **pre-renumber** API address (`https://192.168.2.100:6443/readyz`); the repository
+       fixed that line in `bakuran-infra` `78b6ac6` (2026-11-24) and deployment is a hand `scp`, so the
+       router was never re-copied. `api=000` on every run since `2026-11-24T13:00` keeps the state at
+       `down (was down)`, and the script only speaks on a transition — eighteen days of silence, including
+       a 23-minute internet outage on 2026-12-12. Fix is one `scp`; **not applied yet** (owner chose to
+       wait). Until it lands, treat the absence of an outage alert as meaningless, and read
+       `/var/log/gateways/gateways_$(date +%Y%m%d).log` instead. See
+       [the 2026-12-12 record](../records/2026-12-12-three-internet-outages-and-a-dead-mans-switch-blind-for-18-days.md).
     
     ## Incident records
     
@@ -1853,6 +1863,7 @@ data:
     
     | date | incident |
     |---|---|
+    | 2026-12-12 | [three internet outages in one morning, and a dead-man's switch blind for 18 days (**DOCUMENTED, no fix applied**)](../records/2026-12-12-three-internet-outages-and-a-dead-mans-switch-blind-for-18-days.md) |
     | 2026-11-13 | [Longhorn was over-committed by reservation, not by data (**FIXED**)](../records/incidents/2026-11-13-longhorn-was-over-committed-by-reservation-not-by-data-fixed.md) |
     | 2026-11-13 | [downloads are pinned to `.81` because the tunnel is a node property (**KPR landed; egress gateway reverted**)](../records/incidents/2026-11-13-downloads-are-pinned-to-81-because-the-tunnel-is-a-node-prop.md) |
     | 2026-11-13 | [arr imports copy instead of hardlinking (**FIXED**), and three dead finalizers (**CLEARED**)](../records/incidents/2026-11-13-arr-imports-copy-instead-of-hardlinking-fixed-and-three-dead.md) |
