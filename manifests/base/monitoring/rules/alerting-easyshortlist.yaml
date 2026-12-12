@@ -176,9 +176,23 @@ data:
             # anything. canary.go:212 also runs no pass at startup, by design - the first verdict is one interval
             # (6h) after start. So for up to 6h after every rollout, "healthy" and "not yet asked" are the same
             # silence. This rule makes that silence its own alert.
+            # Two arms, because "no pass yet" and "pass stopped coming" are different facts:
+            #   - after the first pass, the app exports last_pass and the configured interval, so the rule reads the
+            #     schedule instead of hardcoding it (6h today, and the 9h constant would go wrong the day it changes);
+            #   - before the first pass there is nothing to read, so the uptime + absence arm covers the window
+            #     between rollout and first verdict.
+            # The `> 0` guard is NOT decoration: the app exports last_pass as 0 (not absent) before the first pass, so
+            # `time() - last_pass` alone evaluates to ~57 years and would fire on every fresh pod.
             expr: |
-              (time() - process_start_time_seconds{job="easyshortlist"}) > 9 * 3600
-                and absent_over_time(easyshortlist_lane_canary_runs_total{job="easyshortlist"}[9h])
+              (
+                (time() - easyshortlist_lane_canary_last_pass_timestamp_seconds) > (easyshortlist_lane_canary_interval_seconds + 3 * 3600)
+                  and easyshortlist_lane_canary_last_pass_timestamp_seconds > 0
+              )
+              or
+              (
+                (time() - process_start_time_seconds{job="easyshortlist"}) > 9 * 3600
+                  and absent_over_time(easyshortlist_lane_canary_runs_total{job="easyshortlist"}[9h])
+              )
             for: 15m
             labels: { severity: warning }
             annotations:
