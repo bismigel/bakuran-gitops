@@ -77,6 +77,17 @@ data:
           model: openai/qwen4-35b-a3b-iq4r-v4
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
+          # Thinking OFF at the gateway, measured 2026-12-11. The owner asked for "low": this backend does not
+          # implement reasoning_effort - measured on a reasoning-heavy prompt, reasoning_effort=low produced
+          # 1 282 chars of reasoning against 1 396 baseline (8%, i.e. ignored), while chat_template_kwargs
+          # enable_thinking=false produced 0 chars and a complete answer. thinking_budget is honoured only
+          # approximately (200 -> 379 chars, 256 -> 528, 512 -> 1 197). Worse, with thinking on and a caller
+          # budget of 600 tokens the model spent ALL of it reasoning and returned an EMPTY answer, so a modest
+          # max_tokens silently becomes no answer. Off is the only lever that is both deterministic and fast;
+          # it is also what the screening reader was measured with.
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
           timeout: 120
       - model_name: bakuran-qwen38-27b
         litellm_params:
@@ -177,6 +188,17 @@ data:
           model: openai/qwen4-35b-a3b-iq4r-v4
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
+          # Thinking OFF at the gateway, measured 2026-12-11. The owner asked for "low": this backend does not
+          # implement reasoning_effort - measured on a reasoning-heavy prompt, reasoning_effort=low produced
+          # 1 282 chars of reasoning against 1 396 baseline (8%, i.e. ignored), while chat_template_kwargs
+          # enable_thinking=false produced 0 chars and a complete answer. thinking_budget is honoured only
+          # approximately (200 -> 379 chars, 256 -> 528, 512 -> 1 197). Worse, with thinking on and a caller
+          # budget of 600 tokens the model spent ALL of it reasoning and returned an EMPTY answer, so a modest
+          # max_tokens silently becomes no answer. Off is the only lever that is both deterministic and fast;
+          # it is also what the screening reader was measured with.
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
           # 60s, not 300s. Measured 2026-12-09: when .86 is up but not serving (mid-boot) the TCP connect
           # hangs until the kernel gives up at ~127s, and every caller through this lane waits that out
           # before any failover can fire. 60s still clears the worst legitimate case on this lane - 65 536
@@ -200,12 +222,34 @@ data:
           model: openai/qwen4-35b-a3b-iq4r-v4
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
+          # Thinking OFF at the gateway, measured 2026-12-11. The owner asked for "low": this backend does not
+          # implement reasoning_effort - measured on a reasoning-heavy prompt, reasoning_effort=low produced
+          # 1 282 chars of reasoning against 1 396 baseline (8%, i.e. ignored), while chat_template_kwargs
+          # enable_thinking=false produced 0 chars and a complete answer. thinking_budget is honoured only
+          # approximately (200 -> 379 chars, 256 -> 528, 512 -> 1 197). Worse, with thinking on and a caller
+          # budget of 600 tokens the model spent ALL of it reasoning and returned an EMPTY answer, so a modest
+          # max_tokens silently becomes no answer. Off is the only lever that is both deterministic and fast;
+          # it is also what the screening reader was measured with.
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
           timeout: 300
       - model_name: local/vision
         litellm_params:
           model: openai/qwen4-35b-a3b-iq4r-v4
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
+          # Thinking OFF at the gateway, measured 2026-12-11. The owner asked for "low": this backend does not
+          # implement reasoning_effort - measured on a reasoning-heavy prompt, reasoning_effort=low produced
+          # 1 282 chars of reasoning against 1 396 baseline (8%, i.e. ignored), while chat_template_kwargs
+          # enable_thinking=false produced 0 chars and a complete answer. thinking_budget is honoured only
+          # approximately (200 -> 379 chars, 256 -> 528, 512 -> 1 197). Worse, with thinking on and a caller
+          # budget of 600 tokens the model spent ALL of it reasoning and returned an EMPTY answer, so a modest
+          # max_tokens silently becomes no answer. Off is the only lever that is both deterministic and fast;
+          # it is also what the screening reader was measured with.
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
           timeout: 300
       - model_name: local/workers
         litellm_params:
@@ -226,6 +270,12 @@ data:
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
           timeout: 300
+          # Thinking OFF, same measurement as the aliases above: this is the reader the 18-case eval was
+          # scored with (thinking off, temperature 0), so pinning it here keeps production identical to the
+          # thing that was measured, instead of leaving a server default to decide.
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
       # Temporary fast-lane target on A4500 4x64k until Step 5 installs the RX 6750 XT.
       - model_name: local/chat-fast
         litellm_params:
