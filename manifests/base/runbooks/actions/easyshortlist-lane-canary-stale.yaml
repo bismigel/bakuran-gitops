@@ -1,0 +1,26 @@
+# The lane canary has stopped producing verdicts. Read-only: the app's own metrics and its log. It exists because the
+# drift alert cannot fire without a verdict, so a detector that is merely silent looks exactly like a detector that is happy.
+id: easyshortlist-lane-canary-stale
+title: The lane canary has produced no verdict for over 9h - the drift detector is blind, not healthy
+severity: medium
+blast_radius: app
+reversible: true
+runbook: runbook/28-easyshortlist/#easyshortlistlanecanarystale
+runbook_repo: ln
+measured: '2026-12-11'
+alerts:
+- EasyShortlistLaneCanaryStale
+detect:
+  commands:
+  - kubectl -n easyshortlist port-forward svc/app 9090:9090 & sleep 3; curl -s localhost:9090/metrics | grep -E '^easyshortlist_lane_canary'
+  expect: notempty
+diagnose:
+  commands:
+  - kubectl -n easyshortlist get deploy app -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}{.status.readyReplicas}{"/"}{.spec.replicas}{"\n"}'
+  - kubectl -n easyshortlist logs deploy/app --tail=40 | grep -iE 'canary|busy|skip|shape' | tail -12
+  - kubectl -n easyshortlist exec deploy/app -- sh -c 'env | grep -E "SCORING_SHAPE|CANARY"' 2>/dev/null
+  verdict: 'no runs_total on a process older than 9h means either the canary never started (wiring: lanecanary.New is
+    called from wire.go and a nil or wrong runner leaves it idle), or every pass has been skipped because a real screening
+    held the single slot (Busy / busySkips), or the process restarted and is inside its first-interval window. Check the
+    uptime first: a pod younger than one interval is not stale, it is new, and this alert should already have excluded it
+    by process_start_time_seconds.'

@@ -170,6 +170,20 @@ data:
             annotations:
               summary: "The lane canary was more than 15 points off a fixed case's baseline, or could not answer, on two passes in a row: a model, thinking-flag, prompt-version or serving-flag change moved the lane"
               runbook_url: "https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistlanecanarydrift"
+          - alert: EasyShortlistLaneCanaryStale
+            # Companion to EasyShortlistLaneCanaryDrift, and the reason it exists: runs_total is a PROCESS counter, so a
+            # deploy zeroes the 7h increase() and the drift rule goes quiet without the canary ever having scored
+            # anything. canary.go:212 also runs no pass at startup, by design - the first verdict is one interval
+            # (6h) after start. So for up to 6h after every rollout, "healthy" and "not yet asked" are the same
+            # silence. This rule makes that silence its own alert.
+            expr: |
+              (time() - process_start_time_seconds{job="easyshortlist"}) > 9 * 3600
+                and absent_over_time(easyshortlist_lane_canary_runs_total{job="easyshortlist"}[9h])
+            for: 15m
+            labels: { severity: warning }
+            annotations:
+              summary: "The lane canary has produced no verdict at all for over 9h on a process that has been up that long: the detector is not running, so the drift alert cannot tell a swapped model from a quiet one"
+              runbook_url: "https://runbook.bismigel.dev/runbook/28-easyshortlist/#easyshortlistlanecanarystale"
           - alert: EasyShortlistScoreDisagreement
             expr: |
               sum(increase(easyshortlist_score_disagreements_total[1h]))
