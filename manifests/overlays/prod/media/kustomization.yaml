@@ -27,23 +27,17 @@ patches:
     # A `CiliumEgressGatewayPolicy` replaces that with the property it always meant: *this pod's traffic leaves through the
     # tunnel*, wherever the pod runs. Verified both ways before the pins came out - a labelled pod on `.82` reported
     # 84.20.16.49 and the unlabelled control beside it reported the house. See `manifests/base/media/egress-policy.yaml`.
-  # `homelab.io/qsv` restored (the rehearsal commit is reverted). The rehearsal found that the QuickSync label was
-  # never the blocker: `homelab.io/media-pool` exists **only on `.81`**, so with `.81` cordoned the pod is unschedulable
-  # no matter what else is dropped — "0/3 nodes are available: 1 unschedulable, 2 didn't match". Jellyfin becomes
-  # movable when a second node mounts `/mnt/media` and carries that label (story 8.3's remaining prerequisite, in
-  # bakuran-infra), not by changing this pin.
-  - target:
-      kind: Deployment
-      name: jellyfin
-    patch: |-
-      - op: add
-        path: /spec/template/spec/nodeSelector
-        value:
-          # `media-pool` dropped on 2026-11-05 (story 8.3). It meant "this node has /mnt/media", and that stopped being
-          # what Jellyfin needs when its media volume became an in-pod NFS mount (`nfs: 192.168.10.82:/mnt/media`): the
-          # pod mounts the export itself and does not care which node it lands on.
-          #
-          # It was also the last thing keeping Jellyfin single-node — `media-pool` exists only on `.81`, so with `.81`
-          # cordoned the pod sat Pending: "0/3 nodes are available: 2 didn't match Pod's node affinity/selector". The
-          # GPU capability is the real requirement, and it now exists on two nodes.
-          homelab.io/qsv: "true"
+  # No `nodeSelector` on Jellyfin, deliberately (2026-12-13). The `homelab.io/qsv` pin is gone and the requirement
+  # is now the capability itself: the base manifest requests `gpu.intel.com/i915: 1`, which the Intel device plugin
+  # only satisfies on a node with a render node. A label is a name somebody has to keep correct on every node; a
+  # resource request is the thing the scheduler actually needs. A third QSV node joins without touching this file.
+  #
+  # Placement is a preference ladder in the base manifest, not a rule: `.81` first (Kaby Lake decodes HEVC Main 10 in
+  # hardware), then any QSV node (`.80`, Skylake - H.264 and HEVC 8-bit only), then nothing. Measured 2026-12-13 on
+  # `ERASED S01E01` (1080p HEVC Main 10, needs 23.976 fps): decode + QSV encode ran 8.3 fps on `.80` and 216 fps on
+  # `.81`. Both nodes still work; `.81` is 21x faster on that content.
+  #
+  # History, so the same ground is not re-covered: `media-pool` (dropped 2026-11-05, story 8.3) meant "this node
+  # mounts /mnt/media", and stopped being Jellyfin's requirement when its media volume became an in-pod NFS mount
+  # (`nfs: 192.168.10.82:/mnt/media`). With `.81` cordoned the pod sat Pending: "0/3 nodes are available: 1
+  # unschedulable, 2 didn't match Pod's node affinity/selector" - which is why a hard pin here is a trap.
