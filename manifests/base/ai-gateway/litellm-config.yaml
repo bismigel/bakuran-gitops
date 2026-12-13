@@ -204,6 +204,16 @@ data:
           # before any failover can fire. 60s still clears the worst legitimate case on this lane - 65 536
           # tokens of cold prefill at ~2 970 tok/s is ~20s - with room for the answer on top.
           timeout: 60
+      - model_name: local-stt
+        litellm_params:
+          # Voice input through the same door as everything else: speaches on the 1660 Super (whisper-large-v3,
+          # 4.7x realtime warm, ~10s on the first call after idle while the model loads). No new port, no new
+          # firewall rule - a client posts audio to /v1/audio/transcriptions with the key it already has.
+          model: openai/whisper-1
+          api_base: http://speaches.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          mode: audio_transcription
+          timeout: 300
       # --- Host-scoped aliases (2026-12-12, owner directive) -------------------------------------------------
       # The client surface names a HOST, never a backend: "the model has to be set and forget, we change on the
       # gateway/routing". A lane or reader change retargets one of these lines and no client changes at all.
