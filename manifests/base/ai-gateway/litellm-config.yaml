@@ -225,9 +225,13 @@ data:
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
           timeout: 60
+          # Thinking LOW, owner's request, 2026-12-12. This backend does not implement `reasoning_effort`: measured
+          # on a reasoning-inducing prompt, low produced 1 282 chars of reasoning against 1 396 baseline (8% less,
+          # i.e. ignored). The only knob that actually constrains is a token budget - measured: 200 -> 379 chars,
+          # 256 -> 528, 512 -> 1 197 (not honoured). 256 is the value that really caps it while still letting the
+          # model think: bounded and present, rather than off.
           extra_body:
-            chat_template_kwargs:
-              enable_thinking: false
+            thinking_budget: 256
       - model_name: local-a4500
         litellm_params:
           # The A4500 lane's current reader. When the lane moves, this line moves in the same commit - the
