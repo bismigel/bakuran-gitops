@@ -118,6 +118,18 @@ providers:
           auth:
             header: Authorization
             prefix: ""
+    - name: local-a4500
+      # The second lane. Same per-request context as the XTX (126 976) but ONE slot: the A4500 is a 20 GB card, and
+      # matching the context is what makes the two lanes interchangeable for a REQUEST, not just for short ones.
+      # Weighted 1:4 in the default decision because XTX serves four such slots to this card's one.
+      provider_model_id: local-a4500
+      api_format: openai
+      backend_refs:
+        - name: litellm-a4500
+          endpoint: litellm.ai-gateway.svc.cluster.local:4000
+          protocol: http
+          provider: openai
+          weight: 1
     - name: local/stt
       # The AUDIO capability, so it must land on the gateway's audio group (local-stt: whisper-large-v3 on the
       # 1660 Super, mode audio_transcription), never on a text lane. This said a text alias before the repoint
@@ -261,6 +273,11 @@ recipes:
               name: warm_cache
         modelRefs:
           - model: local/chat-quality
+            weight: 4
+            rung: 0
+          - model: local-a4500
+            weight: 1
+            rung: 0
         algorithm:
           type: static
       - name: worker-tenant-concurrent
