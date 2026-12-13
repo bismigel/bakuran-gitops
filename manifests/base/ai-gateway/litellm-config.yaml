@@ -214,6 +214,32 @@ data:
           api_key: "none"
           mode: audio_transcription
           timeout: 300
+      # --- The pool behind local/auto's generic path (owner directive 2026-12-13: "use both with no preference,
+      # local auto decides") ---------------------------------------------------------------------------------
+      # TWO deployments under ONE group name is LiteLLM's pool: the router picks a member per request. The choice
+      # belongs here and not in vllm-sr, because vllm-sr is semantic - it classifies a prompt and cannot see that a
+      # lane's single slot is busy. least-busy is the no-preference policy that respects the shapes: the A4500 has
+      # 1 slot and the XTX 4, so 50/50 would queue behind the smaller lane while the bigger one idled.
+      #
+      # HONEST TRADE, recorded rather than buried: the two members are DIFFERENT readers today - qwen4-35b-a3b on
+      # the XTX, gemma-4-26b on the A4500. Same alias, two models. Availability says that is fine; quality says a
+      # caller who needs qwen4 should pin it. The homogeneous version is to put qwen4 on the A4500 as well, which is
+      # a lane change (we have gguf-qwen4-35b-a3b-q3 on disk) and a separate decision.
+      - model_name: local-pool
+        litellm_params:
+          model: openai/qwen4-35b-a3b-iq4r-v4
+          api_base: http://192.168.10.86:8000/v1
+          api_key: os.environ/GAMING_API_KEY
+          timeout: 60
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
+      - model_name: local-pool
+        litellm_params:
+          model: openai/gemma-4-26b
+          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 300
       # --- Host-scoped aliases (2026-12-12, owner directive) -------------------------------------------------
       # The client surface names a HOST, never a backend: "the model has to be set and forget, we change on the
       # gateway/routing". A lane or reader change retargets one of these lines and no client changes at all.
@@ -361,7 +387,10 @@ data:
       callbacks: ["prometheus"]
       drop_params: true
     router_settings:
-      num_retries: 0
+      # 1, not 0: with a pool, a 503/queue on one member must retry the other before the caller sees a failure.
+      # Before the pool there was nothing to retry onto inside a group, so 0 was right.
+      num_retries: 1
+      routing_strategy: least-busy
       # LOCAL FAILOVER (2026-12-09). Until now exactly one fallback existed and it was cloud-bound, so when the
       # gaming PC (192.168.10.86) went away every `.86`-hosted group failed the request outright:
       #   "model group 'bakuran-qwen4-xtx' failed ... and no fallback model"

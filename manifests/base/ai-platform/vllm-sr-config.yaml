@@ -118,6 +118,18 @@ providers:
           auth:
             header: Authorization
             prefix: ""
+    - name: local-pool
+      # The generic path's target: a LiteLLM GROUP with two deployments (qwen4 on the XTX, gemma on the A4500).
+      # The host choice happens there, by least-busy, because only LiteLLM can see which lane is free. This entry
+      # is deliberately thin - the router decides the CLASS, the pool decides the HOST.
+      provider_model_id: local-pool
+      api_format: openai
+      backend_refs:
+        - name: litellm-pool
+          endpoint: litellm.ai-gateway.svc.cluster.local:4000
+          protocol: http
+          provider: openai
+          weight: 1
     - name: local-a4500
       # The second lane. Same per-request context as the XTX (126 976) but ONE slot: the A4500 is a 20 GB card, and
       # matching the context is what makes the two lanes interchangeable for a REQUEST, not just for short ones.
@@ -272,12 +284,7 @@ recipes:
             - type: metadata
               name: warm_cache
         modelRefs:
-          - model: local/chat-quality
-            weight: 4
-            rung: 0
-          - model: local-a4500
-            weight: 1
-            rung: 0
+          - model: local-pool
         algorithm:
           type: static
       - name: worker-tenant-concurrent
@@ -319,6 +326,6 @@ recipes:
           operator: AND
           conditions: []
         modelRefs:
-          - model: local/chat-quality
+          - model: local-pool
         algorithm:
           type: static
