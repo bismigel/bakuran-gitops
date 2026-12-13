@@ -236,10 +236,17 @@ data:
               enable_thinking: false
       - model_name: local-pool
         litellm_params:
-          model: openai/gemma-4-26b
-          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          # Same MODEL as the XTX member (Qwen4-35B-A3B), different quant (IQ3_XXS vs IQ4R v4) and different host.
+          # Homogeneous at the MODEL level, not the reader level - the estate's own rule is "a different quant is a
+          # different reader", so scores can differ between members. Nothing score-bearing rides this pool:
+          # local/screening is pinned to local-xtx and keeps one quant.
+          model: openai/qwen4-35b-a3b
+          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
           api_key: "none"
-          timeout: 300
+          timeout: 60
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
       # --- Host-scoped aliases (2026-12-12, owner directive) -------------------------------------------------
       # The client surface names a HOST, never a backend: "the model has to be set and forget, we change on the
       # gateway/routing". A lane or reader change retargets one of these lines and no client changes at all.
@@ -275,12 +282,17 @@ data:
             thinking_budget: 256
       - model_name: local-a4500
         litellm_params:
-          # The A4500 lane's current reader. When the lane moves, this line moves in the same commit - the
-          # client name must not change, which is the whole point of the alias.
-          model: openai/gemma-4-26b
-          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          # Qwen4-35B-A3B (UD-IQ3_XXS) on llm-qwen4: 126 976 per request, one slot. Swapped from gemma on
+          # 2026-12-13 (owner: "it is supposed to be qwen that we benched and optimised"). Same MODEL as the XTX
+          # lane, different quant - which makes the pool homogeneous at the model level and the model policy
+          # meaningful again, because every pool member is now a name that policy recognises.
+          model: openai/qwen4-35b-a3b
+          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
           api_key: "none"
-          timeout: 300
+          timeout: 60
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
       # --- Step 4C capability catalog (`local/*`, gated by check-routing-eval --live: 84/84, 0.00% misroute, p95 38.0ms) ---
       # Dynamic semantic router (`envoy-ai-router` + `vllm-semantic-router`): uses a dedicated least-privilege
       # local-only virtual key (`ROUTER_LOCAL_API_KEY`, allowlisted strictly to `bakuran-qwen4-xtx` and
