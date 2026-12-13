@@ -3,7 +3,7 @@
 id: easyshortlist-lane-canary-stale
 title: The lane canary has produced no verdict for over 9h - the drift detector is blind, not healthy
 severity: medium
-blast_radius: app
+blast_radius: cluster
 reversible: true
 runbook: runbook/28-easyshortlist/#easyshortlistlanecanarystale
 runbook_repo: ln
