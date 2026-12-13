@@ -1,0 +1,36 @@
+# The credential that gates LAN ingestion into the collector — the only path into the estate's telemetry that
+# comes from outside the cluster.
+#
+# Why a file and not a ConfigMap value: `basicauth/server` reads an htpasswd line, and an htpasswd entry in git
+# is a credential in git. So the line lives in Bitwarden and ESO re-reads it hourly, which also means a rotation
+# reaches the collector without anyone editing a manifest.
+#
+# The item holds TWO keys, and they are deliberately different in kind:
+#   htpasswd  -> `orchestra:<hash>`  (what the collector validates; a hash, useless on its own)
+#   token     -> the plaintext token (what the caller's forwarder reads from Bitwarden)
+# Both live in one item so a rotation is one write. Splitting them across two items is how one half gets rotated
+# and the other does not, and the symptom then is 401s that look like a network fault.
+#
+# Measured 2026-12-13 against otel/opentelemetry-collector-contrib:0.110.0, same config, throwaway namespace:
+#   no credentials -> 401,  wrong password -> 401,
+#   `Authorization: Bearer <token>` -> 401,   `Authorization: Basic base64(orchestra:<token>)` -> 200.
+# The Bearer line is the one worth remembering: a lot of OTLP documentation shows Bearer, and this collector
+# does not accept it.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: otel-ingest-auth
+  namespace: observability
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden
+  target:
+    name: otel-ingest-auth
+    creationPolicy: Owner
+  data:
+    - secretKey: htpasswd
+      remoteRef:
+        key: otel-ingest-token
+        property: htpasswd
