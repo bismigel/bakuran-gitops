@@ -45,10 +45,24 @@ spec:
       # require it, because a preference that is a rule is how an app stops being able to land anywhere. Measured
       # 2026-11-18: both calamansi-intel and patola-thinkcentre carry `homelab.io/qsv=true`; sitaw-amd does not, so a
       # Jellyfin pod there would transcode on the CPU of the node that also runs the ingress and ArgoCD.
+      #
+      # calamansi-intel is preferred *within* that set, because generation decides what QSV can decode and the two
+      # nodes differ by one: calamansi is an i5-7500T (Kaby Lake, HD 630) and patola an i5-6500T (Skylake, HD 530).
+      # Skylake decodes HEVC 8-bit only, so a HEVC Main 10 source - most anime and every modern BluRay rip - falls
+      # back to software decode, and software decode plus a QSV H.264 encode measured 8.3 fps on a 1080p file whose
+      # 23.976 fps ceiling means 0.35x realtime: playback buffers, and SyncPlay group sessions wait on it. Kaby Lake
+      # decodes Main 10 in hardware, which moves the whole pipeline onto the iGPU.
+      # Both entries stay *preferred*: if calamansi is cordoned or full, Jellyfin still lands on patola and plays
+      # HEVC 8-bit and H.264 content at full speed.
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
+            # Deeper generation first: HEVC Main 10 is hardware-decoded here and in software on the node below.
             - weight: 100
+              preference:
+                matchExpressions:
+                  - { key: kubernetes.io/hostname, operator: In, values: ["calamansi-intel"] }
+            - weight: 90
               preference:
                 matchExpressions:
                   - { key: homelab.io/qsv, operator: In, values: ["true"] }
