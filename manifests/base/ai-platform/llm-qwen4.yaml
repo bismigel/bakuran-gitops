@@ -14,9 +14,15 @@
 # `NVIDIA_VISIBLE_DEVICES=0` is also load-bearing on a two-GPU node: without the pin the pod was allocated the 6 GB
 # 1660 Super and died with `cudaMalloc failed` trying to place 15.7 GB. Same CDI-index lesson as speaches.
 #
-# Measured 2026-12-13 with this shape: 18 179 MiB of the card, PP 2 512 tok/s and TG 68.0 tok/s at ~29k, TG 87.1
-# tok/s on a short prompt. (gemma-4-26B in the same shape was 2 756 / 72.3 / 94.0 - qwen4 costs ~6 % throughput and
-# buys the same model on both hosts.)
+# TWO SLOTS (2026-12-13): -c 253952 -np 2 gives two concurrent requests at the same 126 976 each. q8_0 KV does not
+# fit at that total (measured: context creation failed twice), q4_0 does - 18 699 MiB of the card. That is a real
+# trade: KV precision at long context is q4_0 here and q8_0 on the gaming PC. Measured concurrency: one request
+# 2.5 s / 85.7 tok/s; two in parallel 2.8 s for BOTH at 75.6 tok/s each (~151 tok/s aggregate), so the slots actually
+# overlap rather than queue.
+#
+# Measured single-slot with q8_0 KV for comparison: 18 179 MiB, PP 2 512 tok/s, TG 68.0 tok/s at ~29k, 87.1 short.
+# gemma-4-26B in that same shape was 2 756 / 72.3 / 94.0 - qwen4 costs ~6 % throughput and buys one model on both
+# hosts.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,19 +47,19 @@ spec:
             - "-m"
             - "/models/gguf-qwen4-35b-a3b-iq3xxs/UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf"
             - "-c"
-            - "126976"
+            - "253952"      # 2 slots x 126 976: same per-request context as the XTX, twice the concurrency
             - "-ngl"
             - "99"
             - "-np"
-            - "1"
+            - "2"
             - "-t"
             - "8"
             - "-fa"
             - "on"
             - "-ctk"
-            - "q8_0"
+            - "q4_0"        # q8_0 KV does not fit beside 17.2 GB of weights at 253 952 total - measured
             - "-ctv"
-            - "q8_0"
+            - "q4_0"
             - "-b"
             - "2048"
             - "-ub"
