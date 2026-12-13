@@ -75,9 +75,13 @@ providers:
             header: Authorization
             prefix: ""
     - name: local/screening
-      # gemma-4-26b, matching the litellm definition of the same alias (llm-gemma4) and the owner's decision on
-      # 2026-12-09 that screening is scored by gemma with qwen4 as the failover. This mapping said
-      # bakuran-qwen4-xtx, so local/auto sent screening to the opposite lane from a direct call of the same name.
+      # local-xtx: screening is scored by qwen4-35b-a3b-iq4r-v4 on 192.168.10.86. The gemma-on-A4500 arrangement
+      # this comment used to describe ended with #399 (2026-12-10), when the screening aliases moved to the gaming
+      # PC; the A4500 lane is switched off and answers 503.
+      #
+      # `local-xtx` is also what sane clients pin directly, so local/auto and a direct call now agree.
+      # PRECONDITION: retargeting local-xtx is a READER change - re-run the 18-case set before the alias moves, and
+      # never let a rename and a retarget travel together.
       provider_model_id: local-xtx
       api_format: openai
       backend_refs:
@@ -115,7 +119,10 @@ providers:
             header: Authorization
             prefix: ""
     - name: local/stt
-      provider_model_id: local-xtx
+      # The AUDIO capability, so it must land on the gateway's audio group (local-stt: whisper-large-v3 on the
+      # 1660 Super, mode audio_transcription), never on a text lane. This said a text alias before the repoint
+      # too - the capability was already pointing somewhere it could not produce a transcript.
+      provider_model_id: local-stt
       api_format: openai
       backend_refs:
         - name: litellm-stt
