@@ -24,6 +24,10 @@ spec:
     metadata:
       labels: { app: llm-gemma4, tier: ai-platform }
     spec:
+      # Without this the pod runs on the CPU: the nvidia.com/gpu request alone does not attach the device, and the
+      # symptom is prompt processing at 0.15 tok/s while /health still answers 200. Dropped once in this file's first
+      # version and caught only because a completion took 180 s.
+      runtimeClassName: nvidia
       containers:
         - name: llama-server
           image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085
