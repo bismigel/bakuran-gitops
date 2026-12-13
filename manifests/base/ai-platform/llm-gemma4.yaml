@@ -16,7 +16,7 @@ metadata:
   namespace: inference
   labels: { app: llm-gemma4, tier: ai-platform }
 spec:
-  replicas: 1
+  replicas: 0
   strategy: { type: Recreate }
   selector:
     matchLabels: { app: llm-gemma4 }

@@ -214,6 +214,39 @@ data:
           api_key: "none"
           mode: audio_transcription
           timeout: 300
+      # --- The pool behind local/auto's generic path (owner directive 2026-12-13: "use both with no preference,
+      # local auto decides") ---------------------------------------------------------------------------------
+      # TWO deployments under ONE group name is LiteLLM's pool: the router picks a member per request. The choice
+      # belongs here and not in vllm-sr, because vllm-sr is semantic - it classifies a prompt and cannot see that a
+      # lane's single slot is busy. least-busy is the no-preference policy that respects the shapes: the A4500 has
+      # 1 slot and the XTX 4, so 50/50 would queue behind the smaller lane while the bigger one idled.
+      #
+      # HONEST TRADE, recorded rather than buried: the two members are DIFFERENT readers today - qwen4-35b-a3b on
+      # the XTX, gemma-4-26b on the A4500. Same alias, two models. Availability says that is fine; quality says a
+      # caller who needs qwen4 should pin it. The homogeneous version is to put qwen4 on the A4500 as well, which is
+      # a lane change (we have gguf-qwen4-35b-a3b-q3 on disk) and a separate decision.
+      - model_name: local-pool
+        litellm_params:
+          model: openai/qwen4-35b-a3b-iq4r-v4
+          api_base: http://192.168.10.86:8000/v1
+          api_key: os.environ/GAMING_API_KEY
+          timeout: 60
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
+      - model_name: local-pool
+        litellm_params:
+          # Same MODEL as the XTX member (Qwen4-35B-A3B), different quant (IQ3_XXS vs IQ4R v4) and different host.
+          # Homogeneous at the MODEL level, not the reader level - the estate's own rule is "a different quant is a
+          # different reader", so scores can differ between members. Nothing score-bearing rides this pool:
+          # local/screening is pinned to local-xtx and keeps one quant.
+          model: openai/qwen4-35b-a3b
+          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 60
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
       # --- Host-scoped aliases (2026-12-12, owner directive) -------------------------------------------------
       # The client surface names a HOST, never a backend: "the model has to be set and forget, we change on the
       # gateway/routing". A lane or reader change retargets one of these lines and no client changes at all.
@@ -249,12 +282,17 @@ data:
             thinking_budget: 256
       - model_name: local-a4500
         litellm_params:
-          # The A4500 lane's current reader. When the lane moves, this line moves in the same commit - the
-          # client name must not change, which is the whole point of the alias.
-          model: openai/gemma-4-26b
-          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          # Qwen4-35B-A3B (UD-IQ3_XXS) on llm-qwen4: 126 976 per request, one slot. Swapped from gemma on
+          # 2026-12-13 (owner: "it is supposed to be qwen that we benched and optimised"). Same MODEL as the XTX
+          # lane, different quant - which makes the pool homogeneous at the model level and the model policy
+          # meaningful again, because every pool member is now a name that policy recognises.
+          model: openai/qwen4-35b-a3b
+          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
           api_key: "none"
-          timeout: 300
+          timeout: 60
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
       # --- Step 4C capability catalog (`local/*`, gated by check-routing-eval --live: 84/84, 0.00% misroute, p95 38.0ms) ---
       # Dynamic semantic router (`envoy-ai-router` + `vllm-semantic-router`): uses a dedicated least-privilege
       # local-only virtual key (`ROUTER_LOCAL_API_KEY`, allowlisted strictly to `bakuran-qwen4-xtx` and
@@ -361,7 +399,10 @@ data:
       callbacks: ["prometheus"]
       drop_params: true
     router_settings:
-      num_retries: 0
+      # 1, not 0: with a pool, a 503/queue on one member must retry the other before the caller sees a failure.
+      # Before the pool there was nothing to retry onto inside a group, so 0 was right.
+      num_retries: 1
+      routing_strategy: least-busy
       # LOCAL FAILOVER (2026-12-09). Until now exactly one fallback existed and it was cloud-bound, so when the
       # gaming PC (192.168.10.86) went away every `.86`-hosted group failed the request outright:
       #   "model group 'bakuran-qwen4-xtx' failed ... and no fallback model"
