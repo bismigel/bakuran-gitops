@@ -204,6 +204,38 @@ data:
           # before any failover can fire. 60s still clears the worst legitimate case on this lane - 65 536
           # tokens of cold prefill at ~2 970 tok/s is ~20s - with room for the answer on top.
           timeout: 60
+      # --- Host-scoped aliases (2026-12-12, owner directive) -------------------------------------------------
+      # The client surface names a HOST, never a backend: "the model has to be set and forget, we change on the
+      # gateway/routing". A lane or reader change retargets one of these lines and no client changes at all.
+      # Additive on purpose: `local/*` and `bakuran-*` keep answering until every caller has moved, because
+      # easyshortlist pins `local/screening` in its deploy.
+      #
+      # Context floor: pi/orchestra declare 65536 for `local-a4500`. Keep this alias on shapes that can serve
+      # at least that much - a smaller shape here turns a long prompt into a loud refusal mid-run. Experimental
+      # 8k/16k shapes belong to `--lane`, not to a stable client name.
+      - model_name: local-auto
+        litellm_params:
+          model: openai/local/auto
+          api_base: http://envoy-ai-router.inference.svc.cluster.local:8899/v1
+          api_key: os.environ/ROUTER_LOCAL_API_KEY
+          timeout: 300
+      - model_name: local-xtx
+        litellm_params:
+          model: openai/qwen4-35b-a3b-iq4r-v4
+          api_base: http://192.168.10.86:8000/v1
+          api_key: os.environ/GAMING_API_KEY
+          timeout: 60
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
+      - model_name: local-a4500
+        litellm_params:
+          # The A4500 lane's current reader. When the lane moves, this line moves in the same commit - the
+          # client name must not change, which is the whole point of the alias.
+          model: openai/gemma-4-26b
+          api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 300
       # --- Step 4C capability catalog (`local/*`, gated by check-routing-eval --live: 84/84, 0.00% misroute, p95 38.0ms) ---
       # Dynamic semantic router (`envoy-ai-router` + `vllm-semantic-router`): uses a dedicated least-privilege
       # local-only virtual key (`ROUTER_LOCAL_API_KEY`, allowlisted strictly to `bakuran-qwen4-xtx` and
