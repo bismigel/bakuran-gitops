@@ -613,9 +613,12 @@ data:
         - **Static since 2026-12-08**: wired `192.168.10.86` (`eno1`, set by hand, outside the Kea
           pool) and Wi-Fi `192.168.20.51` (household VLAN only, out of band), MAC `d8:5e:d3:8d:51:d2`. **Reserve one of the two in Kea** (pool is
           `.150–.240`) or every consumer breaks when the lease moves — that is not hypothetical, see the
-          next bullet. Since 2026-12-07 the gateway's only alias onto this host is `bakuran-qwen4-xtx`
-          (`http://192.168.10.86:8000/v1`); the two `bakuran-gemma4-26b*` aliases point at the A4500's
-          `llm-gemma4` lane instead, because this host no longer serves gemma at all.
+          next bullet. Since 2026-12-07 this host serves the qwen4 lanes; **as of bakuran-gitops #399
+          (cc5c93c, 2026-12-10) that includes the screening aliases**: `local/screening` and
+          `bakuran-gemma4-26b` both resolve to `qwen4-35b-a3b-iq4r-v4` on `http://192.168.10.86:8000/v1`,
+          so the A4500's `llm-gemma4` lane is no longer in the screening path at all. The name
+          `bakuran-gemma4-26b` is kept because humans and older clients reach for it - a name, not a
+          statement about where the compute is.
         - Reaching it needs the host's own nftables rule: the box is default-deny and rejects every
           TCP port with `icmp-host-prohibited` (ICMP is answered, which is what makes a dead port look
           like a routing problem). On 2026-12-05 an allow was added for `tcp dport 8000` from
