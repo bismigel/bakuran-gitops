@@ -220,9 +220,14 @@ data:
       # Additive on purpose: `local/*` and `bakuran-*` keep answering until every caller has moved, because
       # easyshortlist pins `local/screening` in its deploy.
       #
-      # Context floor: pi/orchestra declare 65536 for `local-a4500`. Keep this alias on shapes that can serve
-      # at least that much - a smaller shape here turns a long prompt into a loud refusal mid-run. Experimental
-      # 8k/16k shapes belong to `--lane`, not to a stable client name.
+      # Context, measured 2026-12-13 (the numbers a client should declare):
+      #   local-xtx     126 976 per request - /props: total_slots 4, n_ctx 126976, qwen4-35b-a3b-iq4r-v4-new.rad
+      #   local-a4500   126 976 per request - lane startup: n_slots 1, n_ctx_slot 126976
+      #   maxTokens     16384 - no gateway cap, and the A4500 was measured emitting 16 384 tokens at 84 tok/s
+      #
+      # FLOOR RULE: `local-a4500` must never point at a shape below 126 976. A smaller shape here turns a long
+      # prompt into a loud refusal mid-run, which is the worst failure for a client that trusted the name;
+      # experimental 8k/16k shapes belong to `--lane`, where the caller opted into a specific shape.
       - model_name: local-auto
         litellm_params:
           model: openai/local/auto
