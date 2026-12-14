@@ -6,10 +6,11 @@
 # the alerts, i.e. the outage is discovered by nothing firing. With this split, the worst case is "LAN ingestion
 # stops and the caller gets 401" while the estate keeps watching itself.
 #
-# It fans out to the same stores the estate collector does, so a caller sends once and the backends stay a
-# decision here rather than in the caller.
+# Two destinations, one receiver:
+#   everything        -> VictoriaTraces (the estate's trace store)
+#   orchestra-worker  -> also Langfuse (LLM-shaped spans: generations, tokens, cost, prompt versions)
 #
-# Measured 2026-12-13, this image and this config shape, throwaway namespace:
+# Measured 2026-12-14, this image and this config shape, throwaway namespace:
 #   no credentials -> 401,  wrong password -> 401,
 #   `Authorization: Bearer <token>` -> 401,   `Authorization: Basic base64(orchestra:<token>)` -> 200.
 # The Bearer line matters: much OTLP documentation shows Bearer, and this collector rejects it.
@@ -40,6 +41,18 @@ data:
     processors:
       batch:
         timeout: 10s
+      # Shapes ONLY the Langfuse copy. A filter can only drop, so it is written negatively: "drop everything
+      # that is not orchestra" leaves orchestra's traces whole, root span included. Langfuse needs a root span
+      # per trace, which is exactly why this is resource-scoped and not a span-level allowlist.
+      #
+      # Not the routing connector: 0.110 rejected `condition`/`context` in `table` AND a connector-level
+      # `context` ("invalid keys"), so this build cannot express resource-context routing at all. Two pipelines
+      # plus a filter need only keys that exist. Measured against the real binary in a throwaway pod.
+      filter/not_orchestra:
+        error_mode: ignore
+        traces:
+          span:
+            - 'resource.attributes["service.name"] != "orchestra-worker" and resource.attributes["service.name"] != "orchestra-forwarder-proof"'
     exporters:
       # Kept so a missing backend is visible in this pod's log instead of silently dropped.
       logging:
@@ -49,10 +62,10 @@ data:
         compression: gzip
         retry_on_failure: { enabled: true }
         sending_queue: { enabled: true, queue_size: 5000 }
-      # Langfuse v3 intake. `Authorization: Basic base64(pk:sk)` - measured 2026-12-14 against 3.174.0: the
-      # Bearer + langfuse-project-id form documented for the OTLP endpoint returns 401 on this build, Basic
-      # returns 200. The header VALUE is not in this file: it comes from Secret langfuse-otel-auth, so a key
-      # rotation is one BWS write and no manifest change.
+      # Langfuse v3 intake. `Authorization: Basic base64(pk:sk)` — measured against 3.174.0: the documented
+      # `Bearer <secret-key>` + `langfuse-project-id` form returns 401 on this build, Basic returns 200 and the
+      # trace appears in /api/public/traces. The header VALUE is not in this file: it comes from Secret
+      # langfuse-otel-auth, so rotating the project keys is one BWS write and no manifest change.
       otlphttp/langfuse:
         traces_endpoint: http://langfuse-web.langfuse.svc.cluster.local:3000/api/public/otel/v1/traces
         headers:
@@ -60,40 +73,16 @@ data:
           x-langfuse-ingestion-version: "4"
         retry_on_failure: { enabled: true, max_elapsed_time: 60s }
         sending_queue: { enabled: true, queue_size: 2000 }
-    connectors:
-      # The fan-out decision lives here, on the RESOURCE attribute, because Langfuse needs whole traces
-      # (a root span per trace) and a span-level filter would sever them. Orchestra's worker tags its spans
-      # `service.name=orchestra-worker`, so the split needs no cooperation from the caller.
-      #
-      # Everything still goes to VictoriaTraces (the estate's store); only orchestra ALSO goes to Langfuse,
-      # where the spans carry langfuse.observation.* attributes and become generations with token and cost
-      # accounting.
-      routing/orchestra:
-        default_pipelines: [traces/estate]
-        table:
-          # `context: resource` is load-bearing, measured 2026-12-14: without it the connector evaluates the
-          # condition in SPAN context, `resource.attributes[...]` matches nothing, every trace falls through to
-          # default_pipelines, and the split silently does not happen - spans reached VictoriaTraces and never
-          # reached Langfuse, with no error in the collector log. In resource context the attribute is
-          # `attributes[...]`, not `resource.attributes[...]`.
-          - condition: 'attributes["service.name"] == "orchestra-worker"'
-            context: resource
-            pipelines: [traces/langfuse]
-          - condition: 'attributes["service.name"] == "orchestra-forwarder-proof"'
-            context: resource
-            pipelines: [traces/langfuse]
     service:
       extensions: [health_check, basicauth/server]
       pipelines:
         traces:
           receivers: [otlp/lan]
           processors: [batch]
-          exporters: [routing/orchestra]
-        # Named destinations for the router above. Both get `logging` so a rejected span is visible in this
-        # pod's log rather than dropped silently.
-        traces/estate:
           exporters: [logging, otlphttp/vtraces]
         traces/langfuse:
+          receivers: [otlp/lan]
+          processors: [batch, filter/not_orchestra]
           exporters: [logging, otlphttp/langfuse]
 ---
 apiVersion: apps/v1
@@ -111,9 +100,8 @@ spec:
       labels:
         app: otel-collector-lan
       annotations:
-        # Without this, editing the ConfigMap changed nothing that was running: measured 2026-12-14, the
-        # routing rules were applied and the pod kept serving the previous config, so the fix looked broken.
-        # Reloader rolls the Deployment when the mounted ConfigMap/Secret changes.
+        # Without this, editing the ConfigMap changed nothing that was running: measured 2026-12-14, the new
+        # config was applied and the pod kept serving the previous one, so a fix looked like it had failed.
         reloader.stakater.com/auto: "true"
     spec:
       containers:
