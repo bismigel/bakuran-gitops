@@ -32,16 +32,16 @@ spec:
       # `remoteRef.property` does NOT extract a field from a JSON value (measured 2026-12-14 on
       # otel-ingest-token: the collector received the whole 117-byte object and every request 401'd).
       data:
-        SALT: "{{ (.secrets | fromJson).salt }}"
-        ENCRYPTION_KEY: "{{ (.secrets | fromJson).encryption-key }}"
-        NEXTAUTH_SECRET: "{{ (.secrets | fromJson).nextauth-secret }}"
-        CLICKHOUSE_PASSWORD: "{{ (.secrets | fromJson).clickhouse-password }}"
-        LANGFUSE_INIT_PROJECT_ID: "{{ (.project | fromJson).project-id }}"
-        LANGFUSE_INIT_PROJECT_PUBLIC_KEY: "{{ (.project | fromJson).public-key }}"
-        LANGFUSE_INIT_PROJECT_SECRET_KEY: "{{ (.project | fromJson).secret-key }}"
-        LANGFUSE_INIT_USER_EMAIL: "{{ (.project | fromJson).admin-email }}"
-        LANGFUSE_INIT_USER_NAME: "{{ (.project | fromJson).admin-name }}"
-        LANGFUSE_INIT_USER_PASSWORD: "{{ (.project | fromJson).admin-password }}"
+        SALT: '{{ index (.secrets | fromJson) "salt" }}'
+        ENCRYPTION_KEY: '{{ index (.secrets | fromJson) "encryption-key" }}'
+        NEXTAUTH_SECRET: '{{ index (.secrets | fromJson) "nextauth-secret" }}'
+        CLICKHOUSE_PASSWORD: '{{ index (.secrets | fromJson) "clickhouse-password" }}'
+        LANGFUSE_INIT_PROJECT_ID: '{{ index (.project | fromJson) "project-id" }}'
+        LANGFUSE_INIT_PROJECT_PUBLIC_KEY: '{{ index (.project | fromJson) "public-key" }}'
+        LANGFUSE_INIT_PROJECT_SECRET_KEY: '{{ index (.project | fromJson) "secret-key" }}'
+        LANGFUSE_INIT_USER_EMAIL: '{{ index (.project | fromJson) "admin-email" }}'
+        LANGFUSE_INIT_USER_NAME: '{{ index (.project | fromJson) "admin-name" }}'
+        LANGFUSE_INIT_USER_PASSWORD: '{{ index (.project | fromJson) "admin-password" }}'
         R2_ACCESS_KEY_ID: "{{ .r2id }}"
         R2_SECRET_ACCESS_KEY: "{{ .r2secret }}"
         R2_ENDPOINT: "{{ .r2endpoint }}"
