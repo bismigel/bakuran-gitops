@@ -50,8 +50,17 @@ providers:
   defaults:
     model: local/chat-quality
   models:
+    # OWNER CHANGE 2026-12-14 ("can you make local auto prefer nvidia box"). These two aliases pointed at
+    # `local-xtx` (the AMD gaming PC), so `local-auto` never reached the pool at all: a short prompt matches
+    # `simple-short-fast` -> `local/chat-fast` -> local-xtx, and the A4500 finished no task for it (measured:
+    # task id unchanged either side of a request). They now point at `local-pool`, which is the A4500 plus
+    # `local-xtx` as its fallback - so the preference holds for BOTH classes and .86 still catches a dead .85.
+    #
+    # READER CHANGE, recorded: the A4500 runs qwen4-35b-a3b UD-IQ3_XXS and the gaming PC IQ4R v4. The estate's
+    # own rule is that a different quant is a different reader, so chat output can differ from today's. Score-
+    # bearing paths are unaffected: `local/screening` stays pinned to local-xtx below and keeps one reader.
     - name: local/chat-quality
-      provider_model_id: local-xtx
+      provider_model_id: local-pool
       api_format: openai
       backend_refs:
         - name: litellm-chat-quality
@@ -93,8 +102,10 @@ providers:
           auth:
             header: Authorization
             prefix: ""
+    # Same repoint as local/chat-quality, same reason: `simple-short-fast` is the decision a short chat prompt
+    # actually takes, so leaving this one on local-xtx would have made the preference cosmetic.
     - name: local/chat-fast
-      provider_model_id: local-xtx
+      provider_model_id: local-pool
       api_format: openai
       backend_refs:
         - name: litellm-chat-fast
