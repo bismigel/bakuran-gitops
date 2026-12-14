@@ -71,9 +71,16 @@ data:
       routing/orchestra:
         default_pipelines: [traces/estate]
         table:
-          - condition: 'resource.attributes["service.name"] == "orchestra-worker"'
+          # `context: resource` is load-bearing, measured 2026-12-14: without it the connector evaluates the
+          # condition in SPAN context, `resource.attributes[...]` matches nothing, every trace falls through to
+          # default_pipelines, and the split silently does not happen - spans reached VictoriaTraces and never
+          # reached Langfuse, with no error in the collector log. In resource context the attribute is
+          # `attributes[...]`, not `resource.attributes[...]`.
+          - condition: 'attributes["service.name"] == "orchestra-worker"'
+            context: resource
             pipelines: [traces/langfuse]
-          - condition: 'resource.attributes["service.name"] == "orchestra-forwarder-proof"'
+          - condition: 'attributes["service.name"] == "orchestra-forwarder-proof"'
+            context: resource
             pipelines: [traces/langfuse]
     service:
       extensions: [health_check, basicauth/server]
@@ -103,6 +110,11 @@ spec:
     metadata:
       labels:
         app: otel-collector-lan
+      annotations:
+        # Without this, editing the ConfigMap changed nothing that was running: measured 2026-12-14, the
+        # routing rules were applied and the pod kept serving the previous config, so the fix looked broken.
+        # Reloader rolls the Deployment when the mounted ConfigMap/Secret changes.
+        reloader.stakater.com/auto: "true"
     spec:
       containers:
         - name: otel-collector-lan
