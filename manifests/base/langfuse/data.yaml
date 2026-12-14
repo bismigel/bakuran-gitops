@@ -31,15 +31,19 @@ spec:
     name: langfuse-postgres
     creationPolicy: Owner
     template:
+      engineVersion: v2
       data:
-        password: "{{ .password }}"
+        # `fromJson`: the BWS provider hands over the whole JSON value as a string and `remoteRef.property`
+        # does NOT extract a field (measured 2026-12-14 on otel-ingest-token: the collector received the entire
+        # 117-byte object and every authenticated request 401'd). The parse has to happen in the template.
+        password: "{{ (.value | fromJson).postgres-password }}"
         # CNPG's bootstrap reads `username`; the application's URL carries the same value. Kubernetes cannot
         # build one env var out of three, so the whole URL is composed here.
         username: langfuse
         DATABASE_URL: "postgresql://langfuse:{{ .password }}@langfuse-pg-rw.langfuse.svc.cluster.local:5432/langfuse"
   data:
-    - secretKey: password
-      remoteRef: { key: langfuse-secrets, property: postgres-password }
+    - secretKey: value
+      remoteRef: { key: langfuse-secrets }
 ---
 # ClickHouse is where Langfuse keeps traces and observations. One node, on the storage host, because a replicated
 # ClickHouse is a cluster to operate for a workload that can be rebuilt from the collector's own queue.
@@ -65,11 +69,12 @@ spec:
     name: langfuse-clickhouse
     creationPolicy: Owner
     template:
+      engineVersion: v2
       data:
-        CLICKHOUSE_PASSWORD: "{{ .password }}"
+        CLICKHOUSE_PASSWORD: "{{ (.value | fromJson).clickhouse-password }}"
   data:
-    - secretKey: password
-      remoteRef: { key: langfuse-secrets, property: clickhouse-password }
+    - secretKey: value
+      remoteRef: { key: langfuse-secrets }
 ---
 apiVersion: v1
 kind: Service
