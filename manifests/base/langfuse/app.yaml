@@ -36,6 +36,12 @@ spec:
         ENCRYPTION_KEY: '{{ index (.secrets | fromJson) "encryption-key" }}'
         NEXTAUTH_SECRET: '{{ index (.secrets | fromJson) "nextauth-secret" }}'
         CLICKHOUSE_PASSWORD: '{{ index (.secrets | fromJson) "clickhouse-password" }}'
+        # The org half is required too: without ORG_ID/ORG_NAME, PROJECT_NAME and the user fields, the init step
+        # silently does nothing and the database stays empty (measured 2026-12-14: 0 organizations, 0 projects,
+        # 0 api_keys after a clean boot, and every OTLP POST then 401s because no project exists).
+        LANGFUSE_INIT_ORG_ID: '{{ index (.project | fromJson) "org-id" }}'
+        LANGFUSE_INIT_ORG_NAME: '{{ index (.project | fromJson) "org-name" }}'
+        LANGFUSE_INIT_PROJECT_NAME: '{{ index (.project | fromJson) "project-name" }}'
         LANGFUSE_INIT_PROJECT_ID: '{{ index (.project | fromJson) "project-id" }}'
         LANGFUSE_INIT_PROJECT_PUBLIC_KEY: '{{ index (.project | fromJson) "public-key" }}'
         LANGFUSE_INIT_PROJECT_SECRET_KEY: '{{ index (.project | fromJson) "secret-key" }}'
@@ -115,6 +121,9 @@ spec:
             - { name: ENCRYPTION_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: ENCRYPTION_KEY } } }
             - { name: NEXTAUTH_SECRET, valueFrom: { secretKeyRef: { name: langfuse-app, key: NEXTAUTH_SECRET } } }
             - { name: CLICKHOUSE_PASSWORD, valueFrom: { secretKeyRef: { name: langfuse-app, key: CLICKHOUSE_PASSWORD } } }
+            - { name: LANGFUSE_INIT_ORG_ID, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_ORG_ID } } }
+            - { name: LANGFUSE_INIT_ORG_NAME, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_ORG_NAME } } }
+            - { name: LANGFUSE_INIT_PROJECT_NAME, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_PROJECT_NAME } } }
             - { name: LANGFUSE_INIT_PROJECT_ID, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_PROJECT_ID } } }
             - { name: LANGFUSE_INIT_PROJECT_PUBLIC_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_PROJECT_PUBLIC_KEY } } }
             - { name: LANGFUSE_INIT_PROJECT_SECRET_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_PROJECT_SECRET_KEY } } }
