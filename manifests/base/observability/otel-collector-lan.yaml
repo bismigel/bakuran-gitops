@@ -49,13 +49,45 @@ data:
         compression: gzip
         retry_on_failure: { enabled: true }
         sending_queue: { enabled: true, queue_size: 5000 }
+      # Langfuse v3 intake. `Authorization: Basic base64(pk:sk)` - measured 2026-12-14 against 3.174.0: the
+      # Bearer + langfuse-project-id form documented for the OTLP endpoint returns 401 on this build, Basic
+      # returns 200. The header VALUE is not in this file: it comes from Secret langfuse-otel-auth, so a key
+      # rotation is one BWS write and no manifest change.
+      otlphttp/langfuse:
+        traces_endpoint: http://langfuse-web.langfuse.svc.cluster.local:3000/api/public/otel/v1/traces
+        headers:
+          Authorization: "${env:LANGFUSE_AUTH_HEADER}"
+          x-langfuse-ingestion-version: "4"
+        retry_on_failure: { enabled: true, max_elapsed_time: 60s }
+        sending_queue: { enabled: true, queue_size: 2000 }
+    connectors:
+      # The fan-out decision lives here, on the RESOURCE attribute, because Langfuse needs whole traces
+      # (a root span per trace) and a span-level filter would sever them. Orchestra's worker tags its spans
+      # `service.name=orchestra-worker`, so the split needs no cooperation from the caller.
+      #
+      # Everything still goes to VictoriaTraces (the estate's store); only orchestra ALSO goes to Langfuse,
+      # where the spans carry langfuse.observation.* attributes and become generations with token and cost
+      # accounting.
+      routing/orchestra:
+        default_pipelines: [traces/estate]
+        table:
+          - condition: 'resource.attributes["service.name"] == "orchestra-worker"'
+            pipelines: [traces/langfuse]
+          - condition: 'resource.attributes["service.name"] == "orchestra-forwarder-proof"'
+            pipelines: [traces/langfuse]
     service:
       extensions: [health_check, basicauth/server]
       pipelines:
         traces:
           receivers: [otlp/lan]
           processors: [batch]
+          exporters: [routing/orchestra]
+        # Named destinations for the router above. Both get `logging` so a rejected span is visible in this
+        # pod's log rather than dropped silently.
+        traces/estate:
           exporters: [logging, otlphttp/vtraces]
+        traces/langfuse:
+          exporters: [logging, otlphttp/langfuse]
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -82,6 +114,10 @@ spec:
           ports:
             - containerPort: 4319
               name: otlp-http-auth
+          env:
+            - name: LANGFUSE_AUTH_HEADER
+              valueFrom:
+                secretKeyRef: { name: langfuse-otel-auth, key: AUTH_HEADER }
           volumeMounts:
             - name: config
               mountPath: /etc/config.yaml

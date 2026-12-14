@@ -1,0 +1,28 @@
+# The collector's credential for Langfuse's OTLP intake: `Authorization: Basic base64(pk:sk)`.
+#
+# Why a separate Secret rather than the values inline in the collector ConfigMap: a ConfigMap is git, and this
+# is a credential. One key (`AUTH_HEADER`) so the collector config reads `${env:LANGFUSE_AUTH_HEADER}` and a
+# rotation is one BWS write plus a collector restart - no manifest edit.
+#
+# The Basic form is measured, not assumed: on 3.174.0 the documented `Bearer <secret-key>` + `langfuse-project-id`
+# form returned 401 for OTLP on 2026-12-14, while Basic pk:sk returned 200 and the trace appeared in the API.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: langfuse-otel-auth
+  namespace: observability
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden
+  target:
+    name: langfuse-otel-auth
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        AUTH_HEADER: 'Basic {{ printf "%s:%s" (index (.project | fromJson) "public-key") (index (.project | fromJson) "secret-key") | b64enc }}'
+  data:
+    - secretKey: project
+      remoteRef: { key: langfuse-project }
