@@ -1,0 +1,200 @@
+# Langfuse's data layer: Postgres (metadata), ClickHouse (traces/observations), Redis (queue).
+#
+# WHY THIS EXISTS, and what it is not: the estate already stores traces in VictoriaTraces, and that remains the
+# estate-wide trace store (2026-11-21, "the Victoria stack owns the estate's telemetry"). Langfuse is added as a
+# SECOND store for one purpose - LLM-shaped work that VictoriaTraces cannot present: generations with token and
+# cost accounting, prompt/version management, and experiment/eval review. The two hold different data and answer
+# different questions; a span store does not become an eval tool by adding dashboards.
+#
+# The cost is deliberately written here rather than discovered later: ~3.2 GiB of requests and 28 GiB of disk,
+# a second Postgres, and a backup story that has to be proven before a trace is worth anything. That is the price
+# of the eval UI, and it is why this is one namespace and not a general analytics platform.
+#
+# Secrets: EVERY value comes from BWS item `langfuse-secrets` (project homelab-kube). No value in this file.
+# Required properties, created by the workstation machine account (never copied to a host):
+#   postgres-password   clickhouse-password   nextauth-secret   salt   encryption-key
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: langfuse
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: langfuse-postgres
+  namespace: langfuse
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: bitwarden }
+  target:
+    name: langfuse-postgres
+    creationPolicy: Owner
+    template:
+      data:
+        password: "{{ .password }}"
+        # CNPG's bootstrap reads `username`; the application's URL carries the same value. Kubernetes cannot
+        # build one env var out of three, so the whole URL is composed here.
+        username: langfuse
+        DATABASE_URL: "postgresql://langfuse:{{ .password }}@langfuse-pg-rw.langfuse.svc.cluster.local:5432/langfuse"
+  data:
+    - secretKey: password
+      remoteRef: { key: langfuse-secrets, property: postgres-password }
+---
+# ClickHouse is where Langfuse keeps traces and observations. One node, on the storage host, because a replicated
+# ClickHouse is a cluster to operate for a workload that can be rebuilt from the collector's own queue.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: langfuse-clickhouse-env
+  namespace: langfuse
+type: Opaque
+stringData:
+  # NOT a credential: the user name is a label. The password comes from BWS through the ExternalSecret below.
+  CLICKHOUSE_USER: langfuse
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: langfuse-clickhouse
+  namespace: langfuse
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: bitwarden }
+  target:
+    name: langfuse-clickhouse
+    creationPolicy: Owner
+    template:
+      data:
+        CLICKHOUSE_PASSWORD: "{{ .password }}"
+  data:
+    - secretKey: password
+      remoteRef: { key: langfuse-secrets, property: clickhouse-password }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langfuse-clickhouse
+  namespace: langfuse
+spec:
+  selector: { app: langfuse-clickhouse }
+  ports:
+    - { name: http, port: 8123, targetPort: 8123 }
+    - { name: native, port: 9000, targetPort: 9000 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: langfuse-clickhouse
+  namespace: langfuse
+spec:
+  serviceName: langfuse-clickhouse
+  replicas: 1
+  selector:
+    matchLabels: { app: langfuse-clickhouse }
+  template:
+    metadata:
+      labels: { app: langfuse-clickhouse }
+    spec:
+      # local-path is node-local, so the pod must stay on the node whose disk holds the volume. sitaw-amd is the
+      # storage node and the only one with CPU headroom for a column store (8.5 cores unrequested, measured
+      # 2026-12-14). A hard pin here is correct where a *preference* would silently move the data: a StatefulSet
+      # with a local volume cannot live anywhere else anyway.
+      nodeSelector: { kubernetes.io/hostname: sitaw-amd }
+      containers:
+        - name: clickhouse
+          image: clickhouse/clickhouse-server:24.8-alpine
+          ports:
+            - { containerPort: 8123, name: http }
+            - { containerPort: 9000, name: native }
+          env:
+            - { name: CLICKHOUSE_USER, valueFrom: { secretKeyRef: { name: langfuse-clickhouse-env, key: CLICKHOUSE_USER } } }
+            - { name: CLICKHOUSE_PASSWORD, valueFrom: { secretKeyRef: { name: langfuse-clickhouse, key: CLICKHOUSE_PASSWORD } } }
+            - { name: CLICKHOUSE_DB, value: default }
+            # Single node, no replication: this is a cache of spans that the collector can re-send. Saying so
+            # here so a future reader does not mistake the absence of replicas for an oversight.
+            - { name: CLICKHOUSE_SKIP_USER_SETUP, value: "0" }
+          resources:
+            requests: { cpu: 500m, memory: 1536Mi }
+            limits: { memory: 3Gi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/clickhouse }
+          readinessProbe:
+            httpGet: { path: /ping, port: 8123 }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources: { requests: { storage: 20Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langfuse-redis
+  namespace: langfuse
+spec:
+  selector: { app: langfuse-redis }
+  ports:
+    - { name: redis, port: 6379, targetPort: 6379 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse-redis
+  namespace: langfuse
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: langfuse-redis }
+  template:
+    metadata:
+      labels: { app: langfuse-redis }
+    spec:
+      securityContext: { runAsUser: 999, fsGroup: 999 }
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+          ports: [ { containerPort: 6379, name: redis } ]
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts: [ { name: data, mountPath: /data } ]
+      volumes:
+        # Redis here is a queue for ingestion, not a store of record: an emptyDir means a restart loses queued
+        # spans and nothing else. A PVC would imply the data is worth keeping, which the estate would then have
+        # to back up.
+        - name: data
+          emptyDir: { sizeLimit: 1Gi }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: langfuse-pg
+  namespace: langfuse
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.10@sha256:6287f6497c8c7495305900b79b7aa8d0c9515fa9d3614eff81650068f4d9bacf
+  primaryUpdateStrategy: unsupervised
+  storage:
+    storageClass: longhorn
+    size: 8Gi
+  bootstrap:
+    initdb:
+      database: langfuse
+      owner: langfuse
+      secret: { name: langfuse-postgres }
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 1Gi }
+  postgresql:
+    parameters:
+      max_connections: "100"
+      shared_buffers: "128MB"
+  # One instance, and the backup is the safety net rather than a replica: a second CNPG instance doubles the
+  # memory for a database that holds configuration and scores, not spans. Barman archiving comes next, and until
+  # a restore is proven this database is declared as rebuildable rather than relied on.
