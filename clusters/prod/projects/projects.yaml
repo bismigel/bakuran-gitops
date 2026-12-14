@@ -81,6 +81,9 @@ spec:
     # namespace is what the project model asks for, and it is the narrowest form of the grant.
     - {server: https://kubernetes.default.svc, namespace: cnpg-system}
     - {server: https://kubernetes.default.svc, namespace: media}
+    # Langfuse: LLM experiment tracing (owner request 2026-12-14). Its own namespace so the second trace
+    # store, its ClickHouse and its Postgres are one removable unit rather than three tenants in `observability`.
+    - {server: https://kubernetes.default.svc, namespace: langfuse}
     - {server: https://kubernetes.default.svc, namespace: monitoring}
     - {server: https://kubernetes.default.svc, namespace: observability}
     # the log collector's own namespace: it needs hostPath, which `observability` (baseline) forbids
