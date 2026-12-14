@@ -1,0 +1,111 @@
+# Langfuse's backup story: Postgres through CNPG's Barman plugin (the pattern every other app database here
+# uses), and ClickHouse by a weekly BACKUP to the same R2 bucket.
+#
+# WHY THIS EXISTS AT ALL, given the earlier decision that telemetry is disposable: Langfuse is not only spans.
+# Its Postgres holds the project, the API keys, users and (once experiments start) scores and dataset items -
+# things nobody can re-derive from a trace. The ClickHouse half IS re-derivable, and is backed up anyway because
+# a second copy is cheap next to re-running weeks of experiments.
+#
+# One R2 bucket, two prefixes under the estate's existing homelab-backups bucket: no new credential, no new
+# bucket to remember.
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: langfuse-pg-backup
+  namespace: langfuse
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: bitwarden }
+  target:
+    name: langfuse-pg-backup
+    creationPolicy: Owner
+    template:
+      data:
+        ACCESS_KEY_ID: "{{ .access_key_id }}"
+        ACCESS_SECRET_KEY: "{{ .secret_access_key }}"
+  data:
+    - secretKey: access_key_id
+      remoteRef: { key: r2-access-key-id }
+    - secretKey: secret_access_key
+      remoteRef: { key: r2-secret-access-key }
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: langfuse-r2
+  namespace: langfuse
+spec:
+  # 14 days: experiments are re-runnable and the interesting rows are scores, not every byte of WAL forever.
+  retentionPolicy: "14d"
+  configuration:
+    destinationPath: "s3://homelab-backups/cnpg/langfuse"
+    endpointURL: "https://c13ab6fbc2a53cfe719bca75fdc825c2.r2.cloudflarestorage.com"
+    s3Credentials:
+      accessKeyId: { name: langfuse-pg-backup, key: ACCESS_KEY_ID }
+      secretAccessKey: { name: langfuse-pg-backup, key: ACCESS_SECRET_KEY }
+    wal: { compression: gzip, maxParallel: 2 }
+    data: { compression: gzip, jobs: 2 }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: langfuse-pg-daily
+  namespace: langfuse
+spec:
+  # 03:53 UTC, staggered after Immich (03:17), Forgejo (03:33) and Vaultwarden (03:47).
+  schedule: "0 53 3 * * *"
+  backupOwnerReference: self
+  cluster: { name: langfuse-pg }
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+    parameters:
+      barmanObjectName: langfuse-r2
+      serverName: langfuse-pg-2026-12-14
+  immediate: false
+---
+# ClickHouse: `BACKUP TABLE ... TO S3` once a week. Not a WAL archive - ClickHouse has no equivalent - so the RPO
+# is a week and that is stated rather than implied. Traces older than the last backup are the price of not
+# running a replicated ClickHouse for an experiment store.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: langfuse-clickhouse-backup
+  namespace: langfuse
+spec:
+  schedule: "0 41 4 * * 0"      # Sundays 04:41 UTC, clear of the Postgres window
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: clickhouse/clickhouse-server:24.8-alpine@sha256:b002e56ed5c16e224c312527f6fcba7e77216fec5d7a88a7828f59efc614feb5
+              env:
+                - name: CLICKHOUSE_PASSWORD
+                  valueFrom: { secretKeyRef: { name: langfuse-app, key: CLICKHOUSE_PASSWORD } }
+                - name: ACCESS_KEY_ID
+                  valueFrom: { secretKeyRef: { name: langfuse-pg-backup, key: ACCESS_KEY_ID } }
+                - name: ACCESS_SECRET_KEY
+                  valueFrom: { secretKeyRef: { name: langfuse-pg-backup, key: ACCESS_SECRET_KEY } }
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  clickhouse-client --host langfuse-clickhouse --port 9000 --user langfuse \
+                    --query "BACKUP DATABASE default TO S3('https://c13ab6fbc2a53cfe719bca75fdc825c2.r2.cloudflarestorage.com/homelab-backups/clickhouse/langfuse/$(date +%Y-%m-%d)', '\$ACCESS_KEY_ID', '\$ACCESS_SECRET_KEY')"
+                  # Verification, not decoration: an empty backup that "succeeded" is the failure this line exists
+                  # to catch. `system.backups` records status for the last attempt.
+                  clickhouse-client --host langfuse-clickhouse --port 9000 --user langfuse \
+                    --query "SELECT status FROM system.backups ORDER BY start_time DESC LIMIT 1" | grep -qx BACKUP_CREATED
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 512Mi }
