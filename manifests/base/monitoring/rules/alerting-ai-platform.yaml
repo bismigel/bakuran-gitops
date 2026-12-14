@@ -31,7 +31,19 @@ data:
             # than after. It exists because an OOM *inside* llama.cpp does not present as something a client can
             # recognise - on 2026-12-08 it presented as a hang, and a hang is indistinguishable from a broken client.
             # Measured shape when this was added: gemma at -np 4 -c 262144 = 17 745 of 20 470 MiB used, 2 319 free.
-            expr: DCGM_FI_DEV_FB_FREE{job="malunggay-dcgm"} < 1536
+            #
+            # RECALIBRATED 2026-12-14, from a firing alert rather than from taste. The lane is now qwen4 with
+            # `-c 253952 -np 2` and q4_0 KV (PR #416, a deliberate owner decision to double concurrency), which
+            # costs the margin this rule was tuned on: DCGM reports 18 721 of 20 470 MiB used and **1 343 MiB
+            # free** (nvidia-smi says 1 749 - DCGM counts reserved memory, and the alert reads DCGM). Against a
+            # 1 536 threshold that fires permanently, and an alert that always fires is one nobody reads.
+            # 1 024 keeps the original intent - warn above the documented 1 GiB lane-shape floor, not below it -
+            # without asserting a margin the lane no longer has.
+            #
+            # WHAT THIS GIVES UP, said out loud: the hang this rule exists for ("an OOM inside llama.cpp presents
+            # as a hang, not an error") now sits only ~320 MiB below the threshold instead of ~500. The hard-crash
+            # half is covered by KubePodCrashLooping; the hang half is covered by MalunggayLaneNotCompleting below.
+            expr: DCGM_FI_DEV_FB_FREE{job="malunggay-dcgm"} < 1024
             for: 10m
             labels: { severity: warning }
             annotations:
@@ -49,6 +61,24 @@ data:
             annotations:
               summary: "malunggay-ai RTX A4500 reported uncorrectable ECC remapped rows or a row-remap failure"
               runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpueccuncorrectable"
+          - alert: MalunggayLaneNotCompleting
+            # The half of the OOM story KubePodCrashLooping cannot see: llama.cpp that is still alive, still
+            # holding a slot, and never returning. Added 2026-12-14 with the VRAM recalibration above, so the
+            # headroom rule can sit closer to the floor without losing the symptom it was really protecting.
+            #
+            # Measured shape: `litellm_in_flight_requests` was 1 with `litellm_request_total_latency_metric_count`
+            # advancing, i.e. requests arriving and finishing. This fires the other way round - something is in
+            # flight and nothing has completed for 10 minutes. 10 minutes is deliberately longer than any
+            # legitimate generation on this lane (measured 60-180 s for a long one at -np 2).
+            expr: |
+              (litellm_in_flight_requests{job="litellm"} > 0)
+              and on()
+              (increase(litellm_request_total_latency_metric_count{job="litellm"}[10m]) == 0)
+            for: 10m
+            labels: { severity: warning }
+            annotations:
+              summary: "a request has been in flight for 10m with nothing completing (a hang, not a slow generation)"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
           - alert: MalunggayModelsDiskFillingUp
             # /mnt/models (839 G NVMe) holds active weights and the bounded 40 GiB /mnt/dev loop image.
             expr: |

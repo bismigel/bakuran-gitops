@@ -53,6 +53,7 @@ data:
   MalunggayGPUECCUncorrectable: "action=- where=workstation severity=critical runbook=https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpueccuncorrectable"
   MalunggayGPUTempHigh: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygputemphigh"
   MalunggayGPUVramHeadroomLow: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
+  MalunggayLaneNotCompleting: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
   MalunggayModelsDiskFillingUp: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaymodelsdiskfillingup"
   MediaPoolCritical: "action=- where=workstation severity=critical runbook=https://runbook.bismigel.dev/runbook/26-storage-etcd-longhorn-disks/#mediapoolcritical"
   MediaPoolDaysToFull: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/26-storage-etcd-longhorn-disks/#mediapooldaystofull"

@@ -139,5 +139,9 @@ group:
   - MalunggayGPUTempHigh
   - MalunggayGPUECCUncorrectable
   - MalunggayGPUVramHeadroomLow
+  # Added with the alert (2026-12-14): the diagnosis is "is the lane alive" - `kubectl -n inference logs
+  # deploy/llm-qwen4 --tail=50` for a slot that started and never printed print_timing, then the lane's restart
+  # from runbook 29. It has no single command, which is what a waiver is for, not a second opinion beside an action.
+  - MalunggayLaneNotCompleting
   - MalunggayModelsDiskFillingUp
   - LiteLLMUpstreamAuthOrModelError
