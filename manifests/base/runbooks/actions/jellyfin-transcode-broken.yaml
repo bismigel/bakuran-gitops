@@ -6,25 +6,66 @@
 # and ffmpeg exited 218. Anything the client could direct-play worked; anything needing a transcode died. Web players
 # direct-play, which is why "it works in the browser" hid a server-side bug for weeks.
 #
+# 2026-12-13, the same subsystem, a different failure - and one that outlives any codec list. "Jellyfin is slow" on
+# `ERASED S01E01` (1080p HEVC **Main 10**, 23.976 fps). The generator matters more than the settings: Quick Sync
+# decodes HEVC Main 10 from **Kaby Lake** (7th gen) onward, and patola-thinkcentre is a **Skylake i5-6500T (HD 530)**
+# which decodes 8-bit only. Measured on the same file:
+#
+#   .80 patola  (Skylake)  ffmpeg -hwaccel vaapi ... -> "No support for codec hevc profile 2"
+#                          software decode alone                       24 fps  (realtime, zero margin)
+#                          software decode + h264_qsv encode            8.3 fps = 0.35x  <- buffering
+#                          video copy + audio transcode                 9.09x
+#   .81 calamansi (Kaby Lake) hardware decode + h264_qsv encode        216 fps = 8.95x
+#
+# 0.35x is the whole symptom: no setting fixes it, because the ceiling is the decoder. It also drags SyncPlay sessions
+# down for every participant, since group playback pins the server as the timing authority. Placement is the remedy and
+# it is declarative (`manifests/base/media/jellyfin.yaml`: weight-100 preference for calamansi-intel, then any QSV
+# node), with `hevc` present in `HardwareDecodingCodecs` so the attempt happens at all - it is absent by default and
+# Jellyfin then software-decodes HEVC on *every* node, including the ones that could do it in hardware.
+#
+# Both findings are true and they do not cancel: the 2026-11-16 -22/-38 P010 failure was that driver+generation and was
+# fixed by removing `hevc`; the 2026-12-13 measurement is that Kaby Lake's iHD scales a Main 10 surface fine at 216 fps.
+# If the -22/-38 symptom returns on a node after a kernel or driver bump, remove `hevc` **on that node** and expect
+# software decode (8-bit HEVC and H.264 keep working), rather than treating the slower playback as a content problem.
+#
 # YAML, not TOML: this is infrastructure-as-code and the estate has one config format.
 id: jellyfin-transcode-broken
-title: Jellyfin cannot transcode - hardware decode of 10-bit HEVC produces no frames
+title: Jellyfin cannot transcode, or transcodes far below realtime
 severity: medium
 blast_radius: node
 reversible: true
 runbook: homelab-context/docs/reference/media.md
-measured: '2026-11-16'
+measured: '2026-12-13'
 detect:
   commands:
   - 'kubectl -n default exec deploy/jellyfin -- sh -c ''f=$(ls -t /config/log/FFmpeg.Transcode*.log 2>/dev/null | head -1); [ -z "$f" ] || ! grep -q "error code: -22" "$f"'''
+  - 'kubectl -n default exec deploy/jellyfin -- sh -c ''f=$(ls -t /config/log/FFmpeg.Transcode*.log 2>/dev/null | head -1); [ -z "$f" ] || ! grep -qE "speed=[0-9.]+x" "$f" || ! awk -F= ''/speed=/ {gsub(/x/,"",$2); if ($2+0 < 1.0) exit 0} END {exit 1}'' "$f"'''
   expect: any-fail
 diagnose:
   commands:
   - 'kubectl -n default exec deploy/jellyfin -- sh -c ''grep -l "error code: -38" /config/log/FFmpeg.Transcode*.log | tail -3'''
-  - kubectl -n default exec deploy/jellyfin -- sh -c 'grep -A5 HardwareDecodingCodecs /config/config/encoding.xml'
-  verdict: 'If ''hevc'' is in HardwareDecodingCodecs, this is it: 10-bit HEVC is hardware-decoded into a P010 surface and scale_vaapi refuses it. Removing ''hevc'' from that list keeps hardware *encoding* (the expensive half) and software-decodes HEVC (cheap at 1080p).'
+  - kubectl -n default exec deploy/jellyfin -- sh -c 'grep -A6 HardwareDecodingCodecs /config/config/encoding.xml'
+  # Which generation is doing the decoding: this is the number that decides the outcome, and the pod's node is the
+  # only place it can be read from.
+  - kubectl -n default get pod -l app=jellyfin -o jsonpath='{.items[0].spec.nodeName}{"\n"}'
+  - 'kubectl -n default exec deploy/jellyfin -- sh -c ''/usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -v error -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -hwaccel_output_format vaapi -t 2 -i "$(ls /media/tv/*/Season*/*.mkv | head -1)" -f null - 2>&1 | head -2'''
+  verdict: >-
+    If 'hevc' is missing from HardwareDecodingCodecs, hardware HEVC decode is never attempted: add it (Jellyfin
+    software-decodes HEVC otherwise, on every node). If the last ffmpeg line reports "No support for codec hevc
+    profile 2", the pod is on a pre-Kaby-Lake node and no setting will reach realtime - check the node name above and
+    let the weight-100 preference put it back on calamansi-intel. If it reports "error code: -38"/"-22", this is the
+    2026-11-16 P010 failure instead: remove 'hevc' from that list and accept software decode. If decode succeeds but
+    the transcode log shows speed<1x, the node is decoding in hardware but sharing the iGPU with something else -
+    read `gpu.intel.com/i915` requests and the node's CPU load before touching Jellyfin's config.
 remedy:
   commands:
-  - kubectl -n default exec deploy/jellyfin -- sh -c 'cd /config/config && cp -n encoding.xml encoding.xml.bak && sed -i "/<string>hevc<\/string>/d" encoding.xml'
+  # Placement first: it is the fix for the generation ceiling, and it needs no config edit at all.
+  - kubectl -n default get deploy jellyfin -o jsonpath='{.spec.template.spec.affinity}{"\n"}{.spec.template.spec.nodeSelector}{"\n"}'
+  # Config second, for a node that has 'hevc' absent and hardware HEVC decode that works:
+  - kubectl -n default exec deploy/jellyfin -- sh -c 'cd /config/config && cp -n encoding.xml encoding.xml.bak && sed -i "s#    <string>h264</string>#    <string>h264</string>\n    <string>hevc</string>#" encoding.xml && grep -A6 HardwareDecodingCodecs encoding.xml'
   - kubectl -n default rollout restart deploy/jellyfin
-  why_safe: Removes one line from the hardware-decode list and restarts one Deployment. Jellyfin rewrites encoding.xml on shutdown, so the backup is taken before the edit and is kept under a dated name. Direct play is untouched - only transcodes change path, from a broken one to a working one.
+  why_safe: >-
+    Placement is a preference, so a cordoned or full calamansi-intel still lands Jellyfin on patola and plays H.264 and
+    8-bit HEVC at full speed. The config edit adds one line to the hardware-decode list, backed up first to
+    encoding.xml.bak (Jellyfin rewrites encoding.xml on shutdown). Direct play is untouched in both cases, and nothing
+    here changes SyncPlay, subtitle or audio settings.

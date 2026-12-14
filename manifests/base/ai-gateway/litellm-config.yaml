@@ -225,21 +225,19 @@ data:
       # the XTX, gemma-4-26b on the A4500. Same alias, two models. Availability says that is fine; quality says a
       # caller who needs qwen4 should pin it. The homogeneous version is to put qwen4 on the A4500 as well, which is
       # a lane change (we have gguf-qwen4-35b-a3b-q3 on disk) and a separate decision.
+      # OWNER CHANGE 2026-12-14: the pool no longer shares load - it PREFERS the NVIDIA box and fails over to the
+      # gaming PC. "can you make local auto prefer nvidia box". So:
+      #   local-pool -> the A4500 on `.85` (llm-qwen4, the NVIDIA host), one member, 2 slots
+      #   fallbacks  -> local-xtx (`.86`, AMD gaming PC), used only when `.85` does not answer
+      # `least-busy` is retained but is now near-vacuous with one member; it still governs any member added back.
+      # What it costs, stated rather than discovered later: the pool's ceiling drops from 6 slots (4 on `.86` + 2 on
+      # `.85`) to 2, so a burst of concurrent requests now queues on the A4500 instead of spreading. That is the
+      # trade the preference asks for. The old two-member shape is this commit reverted, and `local-xtx` still
+      # answers directly for anyone who needs the gaming PC's 4 slots.
       - model_name: local-pool
         litellm_params:
-          model: openai/qwen4-35b-a3b-iq4r-v4
-          api_base: http://192.168.10.86:8000/v1
-          api_key: os.environ/GAMING_API_KEY
-          timeout: 60
-          extra_body:
-            chat_template_kwargs:
-              enable_thinking: false
-      - model_name: local-pool
-        litellm_params:
-          # Same MODEL as the XTX member (Qwen4-35B-A3B), different quant (IQ3_XXS vs IQ4R v4) and different host.
-          # Homogeneous at the MODEL level, not the reader level - the estate's own rule is "a different quant is a
-          # different reader", so scores can differ between members. Nothing score-bearing rides this pool:
-          # local/screening is pinned to local-xtx and keeps one quant.
+          # Qwen4-35B-A3B, UD-IQ3_XXS, one slot per context window at 126 976. The `.86` member is NOT here any
+          # more: it is the pool's fallback, so a healthy `.85` takes every request and a dead `.85` still answers.
           model: openai/qwen4-35b-a3b
           api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
           api_key: "none"
@@ -415,6 +413,10 @@ data:
       # NOT wired: local/vision. The only reachable alternative is the same gemma-4-26b text lane, and a text
       # answer to an image request is a wrong answer that looks right - failing is the honest outcome there.
       fallbacks:
+        # The pool's preference is expressed here, not as a second member: a healthy `.85` takes every
+        # `local-pool` request, and a `.85` that is down falls through to the gaming PC's 4 slots instead of
+        # failing the caller. `local-xtx` is the existing host-scoped alias below - one definition, not a copy.
+        - local-pool: [local-xtx]
         - bakuran-qwen38-coder-cloud: [deepseek-flash]
         - local/chat-quality: [local/workers]
         # REMOVED 2026-12-10, owner decision (the A4500 was freed for the asset pipeline): the entries

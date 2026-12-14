@@ -236,7 +236,7 @@ spec:
             valueFrom:
               path: /tmp/verdict.txt
 
-    # jellyfin-transcode-broken - Jellyfin cannot transcode - hardware decode of 10-bit HEVC produces no frames
+    # jellyfin-transcode-broken - Jellyfin cannot transcode, or transcodes far below realtime
     - name: run-jellyfin-transcode-broken
       script:
         image: registry.bismigel.dev/ops-run@sha256:6022b133b68a966c7a73be56604eb3dbc5441638d35b205848c13cc215ed4cfb
@@ -244,9 +244,11 @@ spec:
         source: |
           (
           kubectl -n default exec deploy/jellyfin -- sh -c 'grep -l "error code: -38" /config/log/FFmpeg.Transcode*.log | tail -3'
-          kubectl -n default exec deploy/jellyfin -- sh -c 'grep -A5 HardwareDecodingCodecs /config/config/encoding.xml'
+          kubectl -n default exec deploy/jellyfin -- sh -c 'grep -A6 HardwareDecodingCodecs /config/config/encoding.xml'
+          kubectl -n default get pod -l app=jellyfin -o jsonpath='{.items[0].spec.nodeName}{"\n"}'
+          kubectl -n default exec deploy/jellyfin -- sh -c '/usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -v error -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -hwaccel_output_format vaapi -t 2 -i "$(ls /media/tv/*/Season*/*.mkv | head -1)" -f null - 2>&1 | head -2'
           
-          printf '\nverdict: %s\n' 'If '\''hevc'\'' is in HardwareDecodingCodecs, this is it: 10-bit HEVC is hardware-decoded into a P010 surface and scale_vaapi refuses it. Removing '\''hevc'\'' from that list keeps hardware *encoding* (the expensive half) and software-decodes HEVC (cheap at 1080p).'
+          printf '\nverdict: %s\n' 'If '\''hevc'\'' is missing from HardwareDecodingCodecs, hardware HEVC decode is never attempted: add it (Jellyfin software-decodes HEVC otherwise, on every node). If the last ffmpeg line reports "No support for codec hevc profile 2", the pod is on a pre-Kaby-Lake node and no setting will reach realtime - check the node name above and let the weight-100 preference put it back on calamansi-intel. If it reports "error code: -38"/"-22", this is the 2026-11-16 P010 failure instead: remove '\''hevc'\'' from that list and accept software decode. If decode succeeds but the transcode log shows speed<1x, the node is decoding in hardware but sharing the iGPU with something else - read `gpu.intel.com/i915` requests and the node'\''s CPU load before touching Jellyfin'\''s config.'
           ) 2>&1 | { mkdir -p /tmp && tee /tmp/verdict.txt; }
       outputs:
         parameters:
