@@ -1,0 +1,188 @@
+# Langfuse application layer: web (UI + OTLP intake) and worker (ingestion pipeline).
+#
+# Reached over the LAN only, at 192.168.10.88:3000 - the same kube-vip mechanism jellyfin (.84) and the OTLP
+# collector (.87) use. Deliberately NOT published to `*.bismigel.dev`: this holds experiment data, and a public
+# hostname is a Cloudflare Access change, which is the owner's call, not a side effect of "build me Langfuse".
+#
+# Version: 3.174.0, pinned by digest on BOTH images (checks/validate refuses a bare tag: a tag can be repointed).
+# Env contract taken from the upstream docker-compose for this line, not from memory:
+#   DATABASE_URL, SALT, ENCRYPTION_KEY, NEXTAUTH_SECRET, NEXTAUTH_URL,
+#   CLICKHOUSE_URL + CLICKHOUSE_MIGRATION_URL + CLICKHOUSE_USER + CLICKHOUSE_PASSWORD,
+#   REDIS_CONNECTION_STRING, and the two S3 groups (EVENT_UPLOAD + MEDIA_UPLOAD) because v3 keeps blobs in S3,
+#   not in Postgres.
+#
+# Blob storage is the estate's existing R2 bucket `langfuse`, created and proved writable on 2026-12-14 with the
+# `r2-*` key that ESO already mounts elsewhere. No MinIO: an S3 server we would have to run, back up and keep
+# patched, for a workload that already has an object store next door.
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: langfuse-app
+  namespace: langfuse
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: bitwarden }
+  target:
+    name: langfuse-app
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      # `fromJson` everywhere: a Bitwarden provider returns the secret value as a string, and
+      # `remoteRef.property` does NOT extract a field from a JSON value (measured 2026-12-14 on
+      # otel-ingest-token: the collector received the whole 117-byte object and every request 401'd).
+      data:
+        SALT: '{{ index (.secrets | fromJson) "salt" }}'
+        ENCRYPTION_KEY: '{{ index (.secrets | fromJson) "encryption-key" }}'
+        NEXTAUTH_SECRET: '{{ index (.secrets | fromJson) "nextauth-secret" }}'
+        CLICKHOUSE_PASSWORD: '{{ index (.secrets | fromJson) "clickhouse-password" }}'
+        LANGFUSE_INIT_PROJECT_ID: '{{ index (.project | fromJson) "project-id" }}'
+        LANGFUSE_INIT_PROJECT_PUBLIC_KEY: '{{ index (.project | fromJson) "public-key" }}'
+        LANGFUSE_INIT_PROJECT_SECRET_KEY: '{{ index (.project | fromJson) "secret-key" }}'
+        LANGFUSE_INIT_USER_EMAIL: '{{ index (.project | fromJson) "admin-email" }}'
+        LANGFUSE_INIT_USER_NAME: '{{ index (.project | fromJson) "admin-name" }}'
+        LANGFUSE_INIT_USER_PASSWORD: '{{ index (.project | fromJson) "admin-password" }}'
+        R2_ACCESS_KEY_ID: "{{ .r2id }}"
+        R2_SECRET_ACCESS_KEY: "{{ .r2secret }}"
+        R2_ENDPOINT: "{{ .r2endpoint }}"
+  data:
+    - secretKey: secrets
+      remoteRef: { key: langfuse-secrets }
+    - secretKey: project
+      remoteRef: { key: langfuse-project }
+    - secretKey: r2id
+      remoteRef: { key: r2-access-key-id }
+    - secretKey: r2secret
+      remoteRef: { key: r2-secret-access-key }
+    - secretKey: r2endpoint
+      remoteRef: { key: r2-endpoint }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langfuse-web
+  namespace: langfuse
+  annotations:
+    kube-vip.io/loadbalancerIPs: 192.168.10.88
+spec:
+  type: LoadBalancer
+  selector: { app: langfuse-web }
+  ports:
+    - { name: http, port: 3000, targetPort: 3000 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse-web
+  namespace: langfuse
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: langfuse-web }
+  template:
+    metadata:
+      labels: { app: langfuse-web }
+    spec:
+      # The migration in the web container rewrites ClickHouse/Postgres schema; two web pods racing it is a
+      # corruption risk for zero benefit at this size. Recreate + 1 replica is the honest shape.
+      securityContext: { runAsNonRoot: true, runAsUser: 1001, fsGroup: 1001 }
+      containers:
+        - name: web
+          image: langfuse/langfuse:3.174.0@sha256:c95feade8e2e4269c865264ad75a90cc8c0585d2d73eb7f86a8ef3f872b0eceb
+          env:
+            - { name: NEXTAUTH_URL, value: "http://192.168.10.88:3000" }
+            - { name: TELEMETRY_ENABLED, value: "false" }
+            # Ingestion runs in the worker: this process must not also try to be a worker, or two pipelines
+            # consume the same Redis queue.
+            - { name: LANGFUSE_WORKER_DISABLED, value: "true" }
+            - { name: DATABASE_URL, valueFrom: { secretKeyRef: { name: langfuse-postgres, key: DATABASE_URL } } }
+            - { name: CLICKHOUSE_URL, value: "http://langfuse-clickhouse:8123" }
+            - { name: CLICKHOUSE_MIGRATION_URL, value: "clickhouse://langfuse-clickhouse:9000" }
+            - { name: CLICKHOUSE_USER, value: "langfuse" }
+            - { name: CLICKHOUSE_CLUSTER_ENABLED, value: "false" }
+            - { name: REDIS_CONNECTION_STRING, value: "redis://langfuse-redis:6379" }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET, value: "langfuse" }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_REGION, value: "auto" }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE, value: "true" }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_PREFIX, value: "events/" }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_BUCKET, value: "langfuse" }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_REGION, value: "auto" }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE, value: "true" }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX, value: "media/" }
+            # Secrets, all from one ExternalSecret so a rotation is one write.
+            - { name: SALT, valueFrom: { secretKeyRef: { name: langfuse-app, key: SALT } } }
+            - { name: ENCRYPTION_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: ENCRYPTION_KEY } } }
+            - { name: NEXTAUTH_SECRET, valueFrom: { secretKeyRef: { name: langfuse-app, key: NEXTAUTH_SECRET } } }
+            - { name: CLICKHOUSE_PASSWORD, valueFrom: { secretKeyRef: { name: langfuse-app, key: CLICKHOUSE_PASSWORD } } }
+            - { name: LANGFUSE_INIT_PROJECT_ID, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_PROJECT_ID } } }
+            - { name: LANGFUSE_INIT_PROJECT_PUBLIC_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_PROJECT_PUBLIC_KEY } } }
+            - { name: LANGFUSE_INIT_PROJECT_SECRET_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_PROJECT_SECRET_KEY } } }
+            - { name: LANGFUSE_INIT_USER_EMAIL, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_USER_EMAIL } } }
+            - { name: LANGFUSE_INIT_USER_NAME, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_USER_NAME } } }
+            - { name: LANGFUSE_INIT_USER_PASSWORD, valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_USER_PASSWORD } } }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ACCESS_KEY_ID } } }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_SECRET_ACCESS_KEY } } }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ENDPOINT } } }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ACCESS_KEY_ID } } }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_SECRET_ACCESS_KEY } } }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ENDPOINT } } }
+          ports: [ { containerPort: 3000, name: http } ]
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          # The first start runs migrations against an empty ClickHouse and Postgres; a 60s grace is not vanity.
+          startupProbe:
+            httpGet: { path: /api/public/health, port: 3000 }
+            failureThreshold: 40
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /api/public/health, port: 3000 }
+            periodSeconds: 15
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse-worker
+  namespace: langfuse
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: langfuse-worker }
+  template:
+    metadata:
+      labels: { app: langfuse-worker }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1001, fsGroup: 1001 }
+      containers:
+        - name: worker
+          image: langfuse/langfuse-worker:3.174.0@sha256:4ef3ad319ff48854030c6f28c743a187ee92a0deccd4a3298f9a0885abb0965b
+          env:
+            - { name: TELEMETRY_ENABLED, value: "false" }
+            - { name: DATABASE_URL, valueFrom: { secretKeyRef: { name: langfuse-postgres, key: DATABASE_URL } } }
+            - { name: CLICKHOUSE_URL, value: "http://langfuse-clickhouse:8123" }
+            - { name: CLICKHOUSE_MIGRATION_URL, value: "clickhouse://langfuse-clickhouse:9000" }
+            - { name: CLICKHOUSE_USER, value: "langfuse" }
+            - { name: CLICKHOUSE_CLUSTER_ENABLED, value: "false" }
+            - { name: REDIS_CONNECTION_STRING, value: "redis://langfuse-redis:6379" }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET, value: "langfuse" }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_REGION, value: "auto" }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE, value: "true" }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_PREFIX, value: "events/" }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_BUCKET, value: "langfuse" }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_REGION, value: "auto" }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE, value: "true" }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX, value: "media/" }
+            - { name: SALT, valueFrom: { secretKeyRef: { name: langfuse-app, key: SALT } } }
+            - { name: ENCRYPTION_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: ENCRYPTION_KEY } } }
+            - { name: NEXTAUTH_SECRET, valueFrom: { secretKeyRef: { name: langfuse-app, key: NEXTAUTH_SECRET } } }
+            - { name: CLICKHOUSE_PASSWORD, valueFrom: { secretKeyRef: { name: langfuse-app, key: CLICKHOUSE_PASSWORD } } }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ACCESS_KEY_ID } } }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_SECRET_ACCESS_KEY } } }
+            - { name: LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ENDPOINT } } }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ACCESS_KEY_ID } } }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_SECRET_ACCESS_KEY } } }
+            - { name: LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ENDPOINT } } }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
