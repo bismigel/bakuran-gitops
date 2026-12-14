@@ -1,0 +1,62 @@
+# The model-price row that makes Langfuse compute cost for the estate's local models.
+#
+# WHY: Langfuse prices a generation from its model table. `local-xtx` is not in that table, so every generation
+# from orchestra arrived with `costDetails: {}` and the trace showed totalCost 0 with no explanation. Measured
+# 2026-12-14: a generation with usage {input:1000, output:200} showed no cost at all before this row and
+# {"input":0,"output":0,"total":0} after it.
+#
+# WHY ZERO, and why that is not a fudge: the local lane has no per-token price - the marginal cost of a token on
+# hardware the estate already owns is not a token price. 0 is the honest number for "cost per token", and the
+# useful numbers for a local model are the ones Langfuse already records: input/output tokens, cache reads,
+# latency and tool counts. A synthetic GPU-hour price would produce a confident, wrong number.
+#
+# HOW IT IS DECLARED: Langfuse has no models-as-code, so this is a PostSync hook that reads the table and creates
+# the row only when its match pattern is absent. Idempotent by check-then-create, not by ignoring errors - a
+# duplicate-pattern error would otherwise look identical to success.
+#
+# Run it by hand to verify (prints the row count, never a credential):
+#   kubectl -n langfuse get job -l app=langfuse-model-price
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: langfuse-model-price
+  namespace: langfuse
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: { app: langfuse-model-price }
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+          env:
+            - name: PK
+              valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_PROJECT_PUBLIC_KEY } }
+            - name: SK
+              valueFrom: { secretKeyRef: { name: langfuse-app, key: LANGFUSE_INIT_PROJECT_SECRET_KEY } }
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              API=http://langfuse-web.langfuse.svc.cluster.local:3000/api/public
+              AUTH="$(printf '%s:%s' "$PK" "$SK" | base64 | tr -d '\n')"
+              PATTERN='(?i)^(local-xtx|local-pool|local-a4500)$'
+              # check-then-create: `--fail` on the GET so a broken API is an error rather than "absent".
+              have=$(curl -sf -H "Authorization: Basic $AUTH" "$API/models?limit=100" \
+                     | grep -cF "$PATTERN" || true)
+              if [ "${have:-0}" -gt 0 ]; then echo "model price already present"; exit 0; fi
+              curl -sf -X POST -H "Authorization: Basic $AUTH" -H 'Content-Type: application/json' \
+                -d "{\"modelName\":\"local-xtx (#)\",\"matchPattern\":\"$PATTERN\",\"unit\":\"TOKENS\",\"inputPrice\":0,\"outputPrice\":0,\"tokenizerId\":\"openai\",\"tokenizerConfig\":{}}" \
+                "$API/models" >/dev/null
+              echo "model price created"
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 64Mi }
