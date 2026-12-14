@@ -29,8 +29,18 @@ spec:
   target:
     name: otel-ingest-auth
     creationPolicy: Owner
+    # `fromJson`, because `remoteRef.property` does NOT extract a field from a JSON-valued BWS secret here -
+    # measured 2026-12-14: `property: htpasswd` handed the collector the whole 117-byte JSON object, so the file
+    # began with `{"token":...` and every authenticated POST returned 401 - indistinguishable from a wrong
+    # password, which is why the symptom first read as "the credentials are wrong".
+    #
+    # The BWS provider returns the value as a string; the parse has to happen in an ESO v2 template. This yields
+    # the 43-byte line `orchestra:{SHA}<28 base64>` that the collector's basicauth reads.
+    template:
+      engineVersion: v2
+      data:
+        htpasswd: "{{ (.value | fromJson).htpasswd }}"
   data:
-    - secretKey: htpasswd
+    - secretKey: value
       remoteRef:
         key: otel-ingest-token
-        property: htpasswd
