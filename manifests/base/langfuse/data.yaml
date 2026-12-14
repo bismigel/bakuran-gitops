@@ -36,11 +36,16 @@ spec:
         # `fromJson`: the BWS provider hands over the whole JSON value as a string and `remoteRef.property`
         # does NOT extract a field (measured 2026-12-14 on otel-ingest-token: the collector received the entire
         # 117-byte object and every authenticated request 401'd). The parse has to happen in the template.
-        password: "{{ (.value | fromJson).postgres-password }}"
+        # `index` and not `.postgres-password`: a Go template cannot parse a hyphenated field access
+        # ("bad character U+002D '-'"), which is a measured 2026-12-14 error, not a guess.
+        password: '{{ index (.value | fromJson) "postgres-password" }}'
         # CNPG's bootstrap reads `username`; the application's URL carries the same value. Kubernetes cannot
         # build one env var out of three, so the whole URL is composed here.
         username: langfuse
-        DATABASE_URL: "postgresql://langfuse:{{ .password }}@langfuse-pg-rw.langfuse.svc.cluster.local:5432/langfuse"
+        # Repeated expression rather than `{{ .password }}`: ESO resolves template variables from `data`, not
+        # from other keys in the same template, so referring to the key above fails with
+        # "map has no entry for key "password"" (measured the same minute).
+        DATABASE_URL: 'postgresql://langfuse:{{ index (.value | fromJson) "postgres-password" }}@langfuse-pg-rw.langfuse.svc.cluster.local:5432/langfuse'
   data:
     - secretKey: value
       remoteRef: { key: langfuse-secrets }
@@ -71,7 +76,7 @@ spec:
     template:
       engineVersion: v2
       data:
-        CLICKHOUSE_PASSWORD: "{{ (.value | fromJson).clickhouse-password }}"
+        CLICKHOUSE_PASSWORD: '{{ index (.value | fromJson) "clickhouse-password" }}'
   data:
     - secretKey: value
       remoteRef: { key: langfuse-secrets }
