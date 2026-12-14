@@ -1,0 +1,36 @@
+# Langfuse: LLM-shaped traces for experiments (owner request 2026-12-14).
+#
+# It is a SECOND trace store beside VictoriaTraces, and the split is deliberate rather than drift:
+# VictoriaTraces keeps the estate's spans (easyshortlist's HTTP/SQL, kagent's agent plumbing) and stays the
+# store for "what did the system do". Langfuse holds what a span store cannot present - generations with
+# token/cost accounting, prompt versions, experiment and eval review - and its only producers are LLM
+# workloads. Measured 2026-12-14 on the first orchestra trace: 30 spans, root `chat-turn`, and the spans
+# already carry `langfuse.observation.*` attributes (model, promptNumber, costSource, llmGenerationId), so
+# Langfuse maps them without any change on the worker side.
+#
+# sync-wave 2: it needs the CNPG operator and cert-manager/external-secrets to be up first, and there is no
+# reason for it to start before the platform it depends on.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: langfuse
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: prod
+  source:
+    repoURL: https://github.com/bismigel/bakuran-gitops.git
+    targetRevision: main
+    path: manifests/base/langfuse
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: langfuse
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
