@@ -108,7 +108,7 @@ spec:
       nodeSelector: { kubernetes.io/hostname: sitaw-amd }
       containers:
         - name: clickhouse
-          image: clickhouse/clickhouse-server:24.8-alpine
+          image: clickhouse/clickhouse-server:24.8-alpine@sha256:b002e56ed5c16e224c312527f6fcba7e77216fec5d7a88a7828f59efc614feb5
           ports:
             - { containerPort: 8123, name: http }
             - { containerPort: 9000, name: native }
@@ -162,7 +162,7 @@ spec:
       securityContext: { runAsUser: 999, fsGroup: 999 }
       containers:
         - name: redis
-          image: redis:7-alpine
+          image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
           args: ["--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
           ports: [ { containerPort: 6379, name: redis } ]
           resources:
