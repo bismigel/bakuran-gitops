@@ -1630,6 +1630,364 @@ data:
             "textMode": "auto"
           },
           "description": "Two numbers on purpose: `kepler dynamic` is CPU-package energy for the Bakuran nodes with dynamic mode excluding idle (so it reads low), and `RAPL measured` is the host-side sampler on malunggay-ai. Neither is wall power - there is no smart plug, so the lab's true draw stays unmeasured."
+        },
+        {
+          "id": 32,
+          "type": "row",
+          "title": "Cost (measured power x Ontario all-in tariff)",
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 84
+          },
+          "collapsed": false,
+          "panels": []
+        },
+        {
+          "id": 33,
+          "type": "stat",
+          "title": "Measured draw",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 85,
+            "w": 6,
+            "h": 5
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "(sum(node_cpu_package_power_watts) + sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts))",
+              "legendFormat": "Measured draw",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "watt",
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "Sum of the four power series this estate actually measures: RAPL CPU package on malunggay-ai, Kepler dynamic CPU package on the three Bakuran nodes, DCGM for the A4500 + 1660S, and amdgpu hwmon for the .86 XTX. It is a FLOOR, not the lab's draw: no RAM, disks, fans, PSU efficiency loss, switch or AP - and Kepler's dynamic mode excludes idle."
+        },
+        {
+          "id": 34,
+          "type": "stat",
+          "title": "Cost / month",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 85,
+            "w": 6,
+            "h": 5
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "(sum(node_cpu_package_power_watts) + sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts)) / 1000 * 0.18786 * 730",
+              "legendFormat": "Cost / month",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "currencyCAD",
+              "decimals": 2,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 20
+                  },
+                  {
+                    "color": "red",
+                    "value": 50
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "W/1000 x 0.18786 $/kWh x 730 h. All-in tariff from the 2026-11 bill: 906.544 kWh, $170.30 after HST and the Ontario Electricity Rebate = 18.79 c/kWh. Marginal (usage+HST only) would be 13.96 c/kWh, but delivery and regulatory are billed on top, so all-in is the honest figure for a load that never switches off."
+        },
+        {
+          "id": 35,
+          "type": "stat",
+          "title": "kWh / month",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 85,
+            "w": 6,
+            "h": 5
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "(sum(node_cpu_package_power_watts) + sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts)) / 1000 * 730",
+              "legendFormat": "kWh / month",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "kwatth",
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "Same 730-hour month, so it lines up directly with the bill's 906.544 kWh."
+        },
+        {
+          "id": 36,
+          "type": "stat",
+          "title": "Share of last bill",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 85,
+            "w": 6,
+            "h": 5
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "100 * ((sum(node_cpu_package_power_watts) + sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts)) / 1000 * 730) / 906.544",
+              "legendFormat": "Share of last bill",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 1,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 10
+                  },
+                  {
+                    "color": "red",
+                    "value": 25
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "Measured kWh/month against the 906.544 kWh on the 2026-11 bill. Because the draw is a floor, this cannot overstate the lab's share - it is a lower bound."
+        },
+        {
+          "id": 37,
+          "type": "timeseries",
+          "title": "Cost per day, by component",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 90,
+            "w": 16,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(node_cpu_package_power_watts) / 1000 * 0.18786 * 24",
+              "legendFormat": "CPU package - .85 (RAPL)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) / 1000 * 0.18786 * 24",
+              "legendFormat": "CPU package - .80-.82 (Kepler, floor)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "sum(DCGM_FI_DEV_POWER_USAGE) / 1000 * 0.18786 * 24",
+              "legendFormat": "GPU - .85 A4500 + 1660S (DCGM)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "D",
+              "expr": "sum(amd_gpu_power_watts) / 1000 * 0.18786 * 24",
+              "legendFormat": "GPU - .86 XTX (hwmon)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "currencyCAD",
+              "decimals": 2,
+              "custom": {
+                "fillOpacity": 10,
+                "lineWidth": 1,
+                "stacking": {
+                  "mode": "normal"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "description": "Stacked, so the height is the measured cost and the bands say where it goes."
+        },
+        {
+          "id": 38,
+          "type": "text",
+          "title": "How this number is built, and what it is not",
+          "gridPos": {
+            "x": 16,
+            "y": 90,
+            "w": 8,
+            "h": 8
+          },
+          "transparent": true,
+          "options": {
+            "mode": "markdown",
+            "content": "**Tariff** (2026-11 bill, 906.544 kWh): usage `$111.96` + delivery `$61.78` + regulatory `$4.99` = `$178.73`; +HST 13% `$23.23`; minus Ontario Electricity Rebate `$31.66` = **`$170.30`** - **18.79 c/kWh all-in** (13.96 c/kWh marginal, usage+HST only).\n\n**Month** = 730 h of constant load.\n\n**Counted:** RAPL CPU package on `.85`; Kepler dynamic CPU package on `.80-.82`; DCGM for the A4500 and 1660S; amdgpu hwmon for the `.86` XTX.\n\n**Not counted:** RAM, NVMe/SATA disks, fans, PSU and VRM losses (10-20% at these loads), the switch and AP, and `.86`'s CPU. Kepler's dynamic mode also excludes idle, so `.80-.82` read low.\n\nRead every figure here as a **lower bound**: it answers 'what do the parts I measure cost to run', not 'what does the lab cost'. That needs a whole-plug meter, which the estate does not have."
+          }
         }
       ],
       "description": "Cluster summary and alerts, then per-node/container detail, then power and thermals. Consolidates the former Overview, Containers and Power dashboards; node_* queries are scoped to job=\"node-exporter\" so the malunggay-ai (.85) node never appears as one of Bakuran's three nodes."
