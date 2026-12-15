@@ -70,8 +70,17 @@ data:
             # advancing, i.e. requests arriving and finishing. This fires the other way round - something is in
             # flight and nothing has completed for 10 minutes. 10 minutes is deliberately longer than any
             # legitimate generation on this lane (measured 60-180 s for a long one at -np 2).
+            # `> 1`, not `> 0`: this gauge counts the request that is currently rendering the scrape. Measured
+            # 2026-12-15 on a completely idle gateway - eight minutes of logs contained 21 `GET /metrics/` scrapes
+            # and ZERO `/v1/chat/completions` - and `litellm_in_flight_requests` read exactly 1 the whole time. The
+            # HELP text says it plainly: "Number of HTTP requests currently in-flight on this uvicorn worker". So
+            # `> 0` is true at every scrape, and in a quiet period the second half of the conjunction is true too,
+            # which made this rule fire on an idle estate: a warning that is always on is not a warning.
+            #
+            # One scrape accounts for the baseline of 1. A genuinely stuck generation reads 2 or more, so the
+            # symptom this rule exists for - llama.cpp holding a slot and never returning - is still caught.
             expr: |
-              (litellm_in_flight_requests{job="litellm"} > 0)
+              (litellm_in_flight_requests{job="litellm"} > 1)
               and on()
               (increase(litellm_request_total_latency_metric_count{job="litellm"}[10m]) == 0)
             for: 10m
