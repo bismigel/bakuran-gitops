@@ -1,13 +1,3 @@
-# Managed by GitOps. Edit panels here; Grafana reloads them within 30s.
-#
-# Consolidates the former Overview, Containers and Power dashboards (2026-12).
-# Every node_* query is scoped to job="node-exporter": malunggay-ai (.85) is
-# scraped separately (job="malunggay-node") and is not a Bakuran cluster node.
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: grafana-dashboard-overview
-  namespace: monitoring
 data:
   overview.json: |
     {
@@ -408,7 +398,7 @@ data:
           "id": 7,
           "type": "stat",
           "title": "Cluster CPU",
-          "description": "Sum of container CPU usage across the cluster divided by the sum of allocatable CPU. Container-level (cAdvisor), so it excludes host processes — on the media node that means QSV work shows up.",
+          "description": "Sum of container CPU usage across the cluster divided by the sum of allocatable CPU. Container-level (cAdvisor), so it excludes host processes \u2014 on the media node that means QSV work shows up.",
           "gridPos": {
             "x": 15,
             "y": 1,
@@ -1222,6 +1212,15 @@ data:
                   "expr": "rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])",
                   "refId": "A",
                   "legendFormat": "{{instance}}"
+                },
+                {
+                  "refId": "B",
+                  "expr": "sum by (host) (node_cpu_package_power_watts)",
+                  "legendFormat": "{{host}} package (RAPL, measured)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "metrics"
+                  }
                 }
               ],
               "fieldConfig": {
@@ -1251,7 +1250,8 @@ data:
               "datasource": {
                 "type": "prometheus",
                 "uid": "metrics"
-              }
+              },
+              "description": "Kepler's `mode=\"dynamic\"` counters exclude idle, so they read 3 W on an idle node; the `(RAPL, measured)` series comes from the host-side sampler (modules/power-metrics.nix in bakuran-infra) and is the CPU package's own energy counter. Both are here because they answer different questions: Kepler attributes power to pods, RAPL says what the socket actually drew."
             },
             {
               "id": 26,
@@ -1490,7 +1490,7 @@ data:
               "id": 30,
               "type": "stat",
               "title": "Hottest sensor (now)",
-              "description": "Maximum across every hwmon sensor on each node — CPU, drive, board, wifi. A single number to answer 'is anything hot right now'.",
+              "description": "Maximum across every hwmon sensor on each node \u2014 CPU, drive, board, wifi. A single number to answer 'is anything hot right now'.",
               "gridPos": {
                 "x": 0,
                 "y": 29,
