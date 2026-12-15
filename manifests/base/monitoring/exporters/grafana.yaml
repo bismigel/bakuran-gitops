@@ -58,6 +58,17 @@ data:
       - name: Alertmanager
         uid: alertmanager
         type: alertmanager
+      # Traces: VictoriaTraces' Jaeger-compatible endpoint, under the uid the dashboards already point at.
+      # Before this row, the Shortlist dashboard's six "Traces for this window" links opened /explore with
+      # `uid=VictoriaTraces` and type `jaeger` - a datasource that was provisioned nowhere, so every one of
+      # them landed on an error. The store was fine the whole time: measured 2026-12-15,
+      # `/select/jaeger/api/services` returned 200 listing easyshortlist, kagent, orchestra-worker and
+      # orchestra-proof. This is the missing read side, not new collection.
+      - name: VictoriaTraces
+        uid: VictoriaTraces
+        type: jaeger
+        access: proxy
+        url: http://victoria-traces.observability.svc:10428/select/jaeger
         access: proxy
         url: http://alertmanager.monitoring.svc:9093
         jsonData:
@@ -159,6 +170,32 @@ spec:
                   key: admin-password
             # Per-user auto-login: trust the identity Cloudflare Access injects
             # (each person gets their own Grafana account).
+            # Grafana's state moved off SQLite on 2026-12-15 (see grafana-pg.yaml for the measurement:
+            # 86 SQLITE_BUSY + 39 max-retries-reached in 24h). Postgres turns the single-writer file lock
+            # into row-level locking, which is the actual fix for the slowness; the memory bump below is
+            # the second half, because the alerting engine and the provisioned dashboards shared 512Mi.
+            - name: GF_DATABASE_TYPE
+              value: postgres
+            - name: GF_DATABASE_HOST
+              value: grafana-pg-rw.monitoring.svc.cluster.local:5432
+            - name: GF_DATABASE_NAME
+              value: grafana
+            - name: GF_DATABASE_USER
+              value: grafana
+            - name: GF_DATABASE_SSL_MODE
+              value: disable
+            - name: GF_DATABASE_MAX_OPEN_CONNS
+              value: "20"
+            - name: GF_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-pg-app
+                  key: password
+            # No outbound update check, no phone-home: this box renders telemetry for a LAN.
+            - name: GF_ANALYTICS_CHECK_FOR_UPDATES
+              value: "false"
+            - name: GF_ANALYTICS_REPORTING_ENABLED
+              value: "false"
             - name: GF_AUTH_PROXY_ENABLED
               value: "true"
             - name: GF_AUTH_PROXY_HEADER_NAME
@@ -177,9 +214,12 @@ spec:
               value: "Admin"
           resources:
             requests:
-              memory: 128Mi
+              # Measured 2026-12-15: the pod ran 300-400Mi with sqlite and the alerting engine on; the
+              # request was 128Mi and the limit 512Mi, so the cgroup was the limit, not the scheduler.
+              cpu: 100m
+              memory: 384Mi
             limits:
-              memory: 512Mi
+              memory: 1Gi
       volumes:
         - name: datasources
           configMap:
@@ -196,6 +236,9 @@ spec:
               - configMap: { name: grafana-dashboard-edge }
               - configMap: { name: grafana-dashboard-network }
               - configMap: { name: grafana-dashboard-ai-host }
+              - configMap: { name: grafana-dashboard-gaming-pc }
+              - configMap: { name: grafana-dashboard-llm-traces }
+              - configMap: { name: grafana-dashboard-media-playback }
               - configMap: { name: grafana-dashboard-llm }
               # Every dashboard must be listed TWICE: once as a ConfigMap in the kustomization, and once here.
               # Adding only the first is silent - the file renders, CI passes, and Grafana never sees it. That

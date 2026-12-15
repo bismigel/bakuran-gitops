@@ -1,0 +1,42 @@
+# Grafana's own database, moved off SQLite on 2026-12-15.
+#
+# Why this exists at all: the sqlite file lived on the `grafana-data` Longhorn PVC, and 24h of Grafana logs
+# carried 86 `database is locked (5) (SQLITE_BUSY)` and 39 `sqlstore.max-retries-reached` - dashboard cleanup
+# and alert-rule org sync failing, every ~20 minutes. That is what "Grafana feels slow" was: not panel queries,
+# a single-writer file DB contending with the alerting engine inside a 512Mi container.
+#
+# Kept separate from every other application's Postgres on purpose: Grafana's schema is Grafana's, its migrations
+# run on Grafana's schedule, and a shared cluster would make a Grafana upgrade a risk to unrelated data.
+#
+# What moves and what does not: users (auto-created by the CF Access auth proxy), annotations and any dashboard
+# made in the UI. Dashboards and datasources are provisioned from this directory, so they reappear by themselves
+# on first start; the admin password is `grafana-admin`, unchanged.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: grafana-pg
+  namespace: monitoring
+  annotations:
+    # Before Grafana's Deployment: the pod reads `grafana-pg-app` from its env, and a missing Secret is a
+    # CrashLoopBackOff, not a wait. One wave earlier is enough for CNPG to create it.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  instances: 1
+  # Same pinned build as langfuse-pg (16.10), so one upgrade path covers both.
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.10@sha256:6287f6497c8c7495305900b79b7aa8d0c9515fa9d3614eff81650068f4d9bacf
+  primaryUpdateStrategy: unsupervised
+  storage:
+    size: 5Gi
+    storageClass: longhorn
+  bootstrap:
+    initdb:
+      database: grafana
+      owner: grafana
+  resources:
+    # Grafana's own traffic, not an application's: a few hundred writes a minute.
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  monitoring:
+    enablePodMonitor: false
+  # The generated `<cluster>-app` secret carries `username`, `password`, `host`, `port`, `dbname` and a ready
+  # `uri`; Grafana reads the password from it in the Deployment's env. Nothing secret enters this file.
