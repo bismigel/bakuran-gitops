@@ -55,6 +55,17 @@ spec:
             - "-t"
             - "8"
             - "-fa"
+            # Sampling pinned to the model card's recommendation, the same values the gateway now sets for every
+            # local group (litellm-config.yaml). Serving defaults here were temperature 1.0 / top_p 0.95 / min_p 0.05,
+            # and `.86` runs min_p 0.0 - so the two lanes did not even sample alike. Set on the lane as well so a
+            # caller that bypasses the gateway (a direct :8000 curl, which is how benchmarks were taken) sees the same
+            # distribution as production.
+            - "--temp"
+            - "0.7"
+            - "--top-p"
+            - "0.8"
+            - "--min-p"
+            - "0"
             - "on"
             - "-ctk"
             - "q4_0"        # q8_0 KV does not fit beside 17.2 GB of weights at 253 952 total - measured

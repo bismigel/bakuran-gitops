@@ -247,6 +247,12 @@ data:
       # difference. Anyone who must pin one reader still has `local-a4500` and `local-xtx`.
       - model_name: local-pool
         litellm_params:
+          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
+          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
+          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
+          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
+          temperature: 0.7
+          top_p: 0.8
           # Qwen4-35B-A3B, UD-IQ3_XXS, 2 slots at 126 976 per request (measured: /slots reports 2).
           model: openai/qwen4-35b-a3b
           api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
@@ -257,6 +263,12 @@ data:
               enable_thinking: false
       - model_name: local-pool
         litellm_params:
+          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
+          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
+          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
+          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
+          temperature: 0.7
+          top_p: 0.8
           # Qwen4-35B-A3B IQ4R v4, 4 slots at 126 976 per request (measured: /props total_slots 4), on the same
           # gaming PC that `local-xtx` names directly.
           model: openai/qwen4-35b-a3b-iq4r-v4
@@ -285,6 +297,12 @@ data:
           timeout: 300
       - model_name: local-xtx
         litellm_params:
+          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
+          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
+          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
+          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
+          temperature: 0.7
+          top_p: 0.8
           model: openai/qwen4-35b-a3b-iq4r-v4
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
@@ -298,6 +316,12 @@ data:
             thinking_budget: 256
       - model_name: local-a4500
         litellm_params:
+          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
+          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
+          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
+          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
+          temperature: 0.7
+          top_p: 0.8
           # Qwen4-35B-A3B (UD-IQ3_XXS) on llm-qwen4: 126 976 per request, one slot. Swapped from gemma on
           # 2026-12-13 (owner: "it is supposed to be qwen that we benched and optimised"). Same MODEL as the XTX
           # lane, different quant - which makes the pool homogeneous at the model level and the model policy
@@ -324,6 +348,12 @@ data:
           timeout: 300
       - model_name: local/chat-quality
         litellm_params:
+          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
+          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
+          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
+          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
+          temperature: 0.7
+          top_p: 0.8
           model: openai/qwen4-35b-a3b-iq4r-v4
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
@@ -358,6 +388,12 @@ data:
           timeout: 300
       - model_name: local/workers
         litellm_params:
+          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
+          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
+          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
+          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
+          temperature: 0.7
+          top_p: 0.8
           model: openai/gemma-4-26b
           api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
           api_key: "none"
@@ -384,6 +420,12 @@ data:
       # Temporary fast-lane target on A4500 4x64k until Step 5 installs the RX 6750 XT.
       - model_name: local/chat-fast
         litellm_params:
+          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
+          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
+          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
+          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
+          temperature: 0.7
+          top_p: 0.8
           model: openai/gemma-4-26b
           api_base: http://llm-gemma4.inference.svc.cluster.local:8000/v1
           api_key: "none"
