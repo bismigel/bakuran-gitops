@@ -739,6 +739,561 @@ data:
             "mode": "markdown",
             "content": "**Measured 2026-12-15:** `.86` is not a Kubernetes node, runs no exporter, and accepts no SSH\n(`No route to host` on 22 from `.85`). This dashboard is therefore *the inference stack describing itself*:\n124 `radiance:`-prefixed series on `:8000/metrics` - 401 without a key, 200 with the gateway's key.\n\n**Declared blind spot, unchanged:** **GPU utilisation %** and **wall power** for the RX 7900 XTX. Both need a\nprocess on the host: `node_exporter` with the `textfile` collector plus a `rocm-smi` loop writing\n`amd_gpu_utilization_percent` and `amd_gpu_power_watts`. That install is the owner's, not a scrape job's.\n\n**Also unmeasured estate-wide:** wall power for any host (no smart plug), DRAM power (Kepler here exports\n`mode=\"dynamic\"` package counters only), and `.85` runs no Kepler at all - so \"cluster power\" on the Overview\ndashboard is CPU-package dynamic energy for three of four k3s nodes."
           }
+        },
+        {
+          "id": 101,
+          "type": "row",
+          "title": "GPU & host hardware (node_exporter + amdgpu sysfs)",
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 38
+          },
+          "collapsed": false,
+          "panels": []
+        },
+        {
+          "id": 102,
+          "type": "stat",
+          "title": "GPU utilisation",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 0,
+            "y": 39
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "amd_gpu_utilization_percent{job=\"gaming-pc-host\"}",
+              "legendFormat": "util",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "gpu_busy_percent from /sys. 0% is common on this box: llama.cpp holds the VRAM but idles between requests."
+        },
+        {
+          "id": 103,
+          "type": "stat",
+          "title": "VRAM in use",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 4,
+            "y": 39
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "amd_gpu_vram_used_bytes{job=\"gaming-pc-host\"}/1024/1024/1024",
+              "legendFormat": "GiB",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "decgbytes",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "The card's own counter, not the model's estimate. radiance:radiance_fleet_vram_bytes on the panels above is the lane's view of the same VRAM and the two should agree within a few hundred MiB."
+        },
+        {
+          "id": 104,
+          "type": "stat",
+          "title": "VRAM %",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 8,
+            "y": 39
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "100*amd_gpu_vram_used_bytes{job=\"gaming-pc-host\"}/amd_gpu_vram_total_bytes{job=\"gaming-pc-host\"}",
+              "legendFormat": "%",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 105,
+          "type": "stat",
+          "title": "Board power",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 12,
+            "y": 39
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "amd_gpu_power_watts{job=\"gaming-pc-host\"}",
+              "legendFormat": "W",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "watt",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "hwmon power1_average in microwatts -> watts. The first wattage the estate has ever had for this card."
+        },
+        {
+          "id": 106,
+          "type": "stat",
+          "title": "Host CPU busy",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 16,
+            "y": 39
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "100*(1-avg(rate(node_cpu_seconds_total{job=\"gaming-pc-host\",mode=\"idle\"}[5m])))",
+              "legendFormat": "cpu",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 107,
+          "type": "stat",
+          "title": "Host RAM available",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 20,
+            "y": 39
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "node_memory_MemAvailable_bytes{job=\"gaming-pc-host\"}/1024/1024/1024",
+              "legendFormat": "GiB",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "decgbytes",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 108,
+          "type": "timeseries",
+          "title": "GPU utilisation & power (timed with load)",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 44
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "amd_gpu_utilization_percent{job=\"gaming-pc-host\"}",
+              "legendFormat": "util %",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "amd_gpu_power_watts{job=\"gaming-pc-host\"}",
+              "legendFormat": "power W",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
+        },
+        {
+          "id": 109,
+          "type": "timeseries",
+          "title": "VRAM: card vs lane's estimate",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 44
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "amd_gpu_vram_used_bytes{job=\"gaming-pc-host\"}/1024/1024/1024",
+              "legendFormat": "card says (GiB)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "radiance:radiance_fleet_vram_bytes/1024/1024/1024",
+              "legendFormat": "lane says (GiB)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              },
+              "unit": "decgbytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          },
+          "description": "Two independent readings of the same 24 GiB. A widening gap means the lane is holding memory it is not accounting for, which is the failure that presents as an OOM-as-hang."
+        },
+        {
+          "id": 110,
+          "type": "timeseries",
+          "title": "Host load & memory",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 52
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "node_load1{job=\"gaming-pc-host\"}",
+              "legendFormat": "load1",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "node_memory_MemAvailable_bytes{job=\"gaming-pc-host\"}/1024/1024/1024",
+              "legendFormat": "RAM avail GiB",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
+        },
+        {
+          "id": 111,
+          "type": "timeseries",
+          "title": "Host network throughput",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 52
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "rate(node_network_receive_bytes_total{job=\"gaming-pc-host\",device!~\"lo|veth.*|docker.*\"}[5m])*8",
+              "legendFormat": "rx bits/s",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "rate(node_network_transmit_bytes_total{job=\"gaming-pc-host\",device!~\"lo|veth.*|docker.*\"}[5m])*8",
+              "legendFormat": "tx bits/s",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              },
+              "unit": "bps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
         }
       ],
       "links": [

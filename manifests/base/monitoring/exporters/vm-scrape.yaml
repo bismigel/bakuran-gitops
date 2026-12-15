@@ -243,6 +243,30 @@ data:
       # answered 200 while the same call with no key answered 401, which is why the token is a file and not an
       # inline string. GPU utilisation % and wall power are NOT here - they need a host exporter (see
       # gaming-metrics-auth.yaml for why that is blocked on the owner).
+      # The gaming PC's HOST metrics (.86), added 2026-12-15 once the box got an exporter.
+      #
+      # Same machine as the `gaming-pc` job above, different layer: that one is llama.cpp describing its own
+      # inference (radiance:* series), this one is node_exporter describing the box and its card. Neither is
+      # reachable from a `default`-namespace pod (the `jellyfin-lan-nodes` policy there denies egress) - the
+      # scrape works because VictoriaMetrics lives in `monitoring`, which has no such default-deny. Measured
+      # from a throwaway pod in monitoring: http://192.168.10.86:9100/metrics -> OPEN, 1933 lines.
+      #
+      # The host is Arch on Kalachuchi-PC, hand-managed, not a k8s node and not in bakuran-infra. nftables
+      # admits tcp/9100 from 192.168.10.80-82 and 192.168.20.50 (the workstation); policy stays drop.
+      #
+      # amd_gpu_* comes from a /sys-only textfile sampler on a 15 s systemd timer (no ROCm, no privileges).
+      # NOTE the temperature names are currently swapped against hwmon convention - temp1_input is the edge
+      # sensor and is exported as amd_gpu_temp_celsius, temp2_input is the junction/hotspot and is exported as
+      # amd_gpu_edge_temp_celsius. No panel reads the temperature series yet, deliberately, until that is
+      # renamed; utilisation, VRAM and power are unaffected and correct.
+      - job_name: 'gaming-pc-host'
+        metrics_path: /metrics
+        scrape_interval: 30s
+        static_configs:
+          - targets: ['192.168.10.86:9100']
+            labels:
+              instance: 'gaming.lan'
+              host: 'gaming-pc'
       - job_name: 'gaming-pc'
         metrics_path: /metrics
         bearer_token_file: /etc/prometheus/gaming-token/token
