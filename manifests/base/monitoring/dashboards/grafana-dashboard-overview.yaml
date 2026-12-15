@@ -1986,7 +1986,157 @@ data:
           "transparent": true,
           "options": {
             "mode": "markdown",
-            "content": "**Tariff** (2026-11 bill, 906.544 kWh): usage `$111.96` + delivery `$61.78` + regulatory `$4.99` = `$178.73`; +HST 13% `$23.23`; minus Ontario Electricity Rebate `$31.66` = **`$170.30`** - **18.79 c/kWh all-in** (13.96 c/kWh marginal, usage+HST only).\n\n**Month** = 730 h of constant load.\n\n**Counted:** RAPL CPU package on `.85`; Kepler dynamic CPU package on `.80-.82`; DCGM for the A4500 and 1660S; amdgpu hwmon for the `.86` XTX.\n\n**Not counted:** RAM, NVMe/SATA disks, fans, PSU and VRM losses (10-20% at these loads), the switch and AP, and `.86`'s CPU. Kepler's dynamic mode also excludes idle, so `.80-.82` read low.\n\nRead every figure here as a **lower bound**: it answers 'what do the parts I measure cost to run', not 'what does the lab cost'. That needs a whole-plug meter, which the estate does not have."
+            "content": "**Tariff** (2026-11 bill, 906.544 kWh): usage `$111.96` + delivery `$61.78` + regulatory `$4.99` = `$178.73`; +HST 13% `$23.23`; minus Ontario Electricity Rebate `$31.66` = **`$170.30`** - **18.79 c/kWh all-in** (13.96 c/kWh marginal, usage+HST only).\n\n**Month** = 730 h of constant load.\n\n**Counted:** RAPL CPU package on `.85`; Kepler dynamic CPU package on `.80-.82`; DCGM for the A4500 and 1660S; amdgpu hwmon for the `.86` XTX.\n\n**Not counted:** RAM, NVMe/SATA disks, fans, PSU and VRM losses (10-20% at these loads), the switch and AP, and `.86`'s CPU. Kepler's dynamic mode also excludes idle, so `.80-.82` read low.\n\nRead every figure here as a **lower bound**: it answers 'what do the parts I measure cost to run', not 'what does the lab cost'. That needs a whole-plug meter, which the estate does not have.\n\n**Per machine:** `.85` is the most complete (CPU package + A4500 + 1660S). `.86` shows **GPU only** - that box reports no CPU power, so treat its bar as a fraction of its cost. `.80-.82` are Kepler dynamic, i.e. a floor that excludes idle."
+          }
+        },
+        {
+          "id": 39,
+          "type": "bargauge",
+          "title": "Cost / month, per machine",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 98,
+            "w": 12,
+            "h": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "(sum(node_cpu_package_power_watts) + sum(DCGM_FI_DEV_POWER_USAGE)) / 1000 * 0.18786 * 730",
+              "legendFormat": "malunggay-ai (.85) - CPU package + 2 GPUs",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "(sum(amd_gpu_power_watts)) / 1000 * 0.18786 * 730",
+              "legendFormat": "gaming-pc (.86) - GPU only (no CPU series)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "(sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m]))) / 1000 * 0.18786 * 730",
+              "legendFormat": "calamansi/patola/sitaw (.80-.82) - Kepler floor",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "currencyCAD",
+              "decimals": 2,
+              "color": {
+                "mode": "continuous-GrYlRd"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 10
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "displayMode": "gradient",
+            "orientation": "horizontal",
+            "showUnfilled": true,
+            "valueMode": "text",
+            "namePlacement": "left"
+          },
+          "description": "Each bar is one machine's measured monthly cost. The labels carry the honesty: `.85` counts CPU package plus both GPUs; `.86` counts the GPU ONLY, because that host exposes no CPU power series at all (node_rapl has no data - the rapl collector is not enabled in its node_exporter unit), so its real cost is much higher than the bar; `.80-.82` use Kepler's dynamic mode, which excludes idle and therefore reads as a floor."
+        },
+        {
+          "id": 40,
+          "type": "timeseries",
+          "title": "Cost per day, per machine",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 98,
+            "w": 12,
+            "h": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "(sum(node_cpu_package_power_watts) + sum(DCGM_FI_DEV_POWER_USAGE)) / 1000 * 0.18786 * 24",
+              "legendFormat": "malunggay-ai (.85)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum(amd_gpu_power_watts) / 1000 * 0.18786 * 24",
+              "legendFormat": "gaming-pc (.86, GPU only)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) / 1000 * 0.18786 * 24",
+              "legendFormat": ".80-.82 (Kepler floor)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "currencyCAD",
+              "decimals": 3,
+              "custom": {
+                "fillOpacity": 0,
+                "lineWidth": 2
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
           }
         }
       ],
