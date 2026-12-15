@@ -225,19 +225,29 @@ data:
       # the XTX, gemma-4-26b on the A4500. Same alias, two models. Availability says that is fine; quality says a
       # caller who needs qwen4 should pin it. The homogeneous version is to put qwen4 on the A4500 as well, which is
       # a lane change (we have gguf-qwen4-35b-a3b-q3 on disk) and a separate decision.
-      # OWNER CHANGE 2026-12-14: the pool no longer shares load - it PREFERS the NVIDIA box and fails over to the
-      # gaming PC. "can you make local auto prefer nvidia box". So:
-      #   local-pool -> the A4500 on `.85` (llm-qwen4, the NVIDIA host), one member, 2 slots
-      #   fallbacks  -> local-xtx (`.86`, AMD gaming PC), used only when `.85` does not answer
-      # `least-busy` is retained but is now near-vacuous with one member; it still governs any member added back.
-      # What it costs, stated rather than discovered later: the pool's ceiling drops from 6 slots (4 on `.86` + 2 on
-      # `.85`) to 2, so a burst of concurrent requests now queues on the A4500 instead of spreading. That is the
-      # trade the preference asks for. The old two-member shape is this commit reverted, and `local-xtx` still
-      # answers directly for anyone who needs the gaming PC's 4 slots.
+      # OWNER CHANGE 2026-12-15 (supersedes 2026-12-14): the pool SPREADS across both hosts again, and the routing
+      # decision lives here rather than in a client. The owner's words: "the gateway should decide, not us" - a second
+      # model name that a caller has to pick per wave is a routing decision leaking into every config on the estate.
+      #
+      # History, kept because it is the reason this is written down: on 2026-12-14 the pool was cut to one member so
+      # `local-auto` preferred the NVIDIA box. The cost of that was measured, not predicted - four orchestra workers
+      # (127k ctx, 20-70 tool calls) all landed here, the A4500 sat at 92-99 % and 18 797/20 470 MiB for 20+ minutes
+      # while the gaming PC read 0 % GPU and 0.013 tok/s. Two slots serialising four runs is a queue, and the second
+      # GPU was idle next to it. A 4-request burst mid-wave made it concrete: two answered in 0.31 s on the gaming PC
+      # while the two queued on the saturated A4500 took 7.0 s.
+      #
+      # So: two members, least-busy, and the preference becomes emergent rather than declared. Capacity is 6 slots
+      # again (2 on `.85`, 4 on `.86`). least-busy is not slot-aware, so the split follows concurrency - a short
+      # sequential probe favours the faster A4500, a wave fills the 4-slot host first. That is distribution, not
+      # balance, and it is the shape that keeps both cards busy.
+      #
+      # The accepted cost, unchanged and still true: the members run DIFFERENT quants (`.85` UD-IQ3_XXS, `.86`
+      # IQ4R v4), so the same prompt can read differently depending on which answers. Each request stays on one
+      # member for its whole life, so a single task is internally consistent; only cross-task comparison sees the
+      # difference. Anyone who must pin one reader still has `local-a4500` and `local-xtx`.
       - model_name: local-pool
         litellm_params:
-          # Qwen4-35B-A3B, UD-IQ3_XXS, one slot per context window at 126 976. The `.86` member is NOT here any
-          # more: it is the pool's fallback, so a healthy `.85` takes every request and a dead `.85` still answers.
+          # Qwen4-35B-A3B, UD-IQ3_XXS, 2 slots at 126 976 per request (measured: /slots reports 2).
           model: openai/qwen4-35b-a3b
           api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
           api_key: "none"
@@ -245,43 +255,14 @@ data:
           extra_body:
             chat_template_kwargs:
               enable_thinking: false
-      # PARALLEL WORKLOADS (2026-12-15): a SECOND pool that spans both hosts, for concurrent worker runs.
-      #
-      # Why this exists rather than re-adding `.86` to `local-pool`: the owner asked on 2026-12-14 for
-      # `local-auto` to prefer the NVIDIA box, and that preference is a deliberate single-reader choice. Reverting
-      # it would silently change what `local-auto` means for every caller. Instead, `local-pool` keeps its one
-      # member for interactive and single-stream use, and callers that WANT the capacity ask for it by name.
-      #
-      # Measured 2026-12-15, the reason it was needed: four orchestra workers (each ~127k ctx, 20-70 tool calls)
-      # all landed on `local-pool`. The A4500 sat at 92-99 % with 18 797/20 470 MiB for 20+ minutes while the
-      # gaming PC idled at 0 % GPU and 0.013 tok/s. Two slots serialising four runs is not a speed problem, it is
-      # a queue.
-      #
-      # Capacity, from each host's own /props (`curl /props`): `.85` llm-qwen4 -> total_slots 2, n_ctx 126 976;
-      # `.86` -> total_slots 4, n_ctx 126 976. Six slots instead of two.
-      #
-      # The accepted cost, stated: the two hosts run DIFFERENT quants (`.85` UD-IQ3_XXS, `.86` IQ4R v4), so the
-      # same prompt can read differently depending on which member answers. That is fine for independent tasks -
-      # each request stays on one member for its whole life, and the run card records the model it used - and it
-      # is not fine for anything that must reproduce a reader, which is why this is a separate name and not a
-      # change to the default.
-      - model_name: local-pool-spread
+      - model_name: local-pool
         litellm_params:
-          model: openai/qwen4-35b-a3b
-          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
-          api_key: "none"
-          timeout: 60
-          weight: 2                     # 2 slots on the A4500
-          extra_body:
-            chat_template_kwargs:
-              enable_thinking: false
-      - model_name: local-pool-spread
-        litellm_params:
+          # Qwen4-35B-A3B IQ4R v4, 4 slots at 126 976 per request (measured: /props total_slots 4), on the same
+          # gaming PC that `local-xtx` names directly.
           model: openai/qwen4-35b-a3b-iq4r-v4
           api_base: http://192.168.10.86:8000/v1
           api_key: os.environ/GAMING_API_KEY
           timeout: 60
-          weight: 2                     # 4 slots on the gaming PC, but it is also the shared machine
       # --- Host-scoped aliases (2026-12-12, owner directive) -------------------------------------------------
       # The client surface names a HOST, never a backend: "the model has to be set and forget, we change on the
       # gateway/routing". A lane or reader change retargets one of these lines and no client changes at all.
@@ -453,7 +434,9 @@ data:
         # The pool's preference is expressed here, not as a second member: a healthy `.85` takes every
         # `local-pool` request, and a `.85` that is down falls through to the gaming PC's 4 slots instead of
         # failing the caller. `local-xtx` is the existing host-scoped alias below - one definition, not a copy.
-        - local-pool: [local-xtx]
+        # REMOVED 2026-12-15: `local-pool -> local-xtx` was the failover for a one-member pool. With the gaming PC
+        # back as a member, that entry would retry into a host the group already contains - a fallback that cannot
+        # reach anywhere new. The members cover each other.
         - bakuran-qwen38-coder-cloud: [deepseek-flash]
         - local/chat-quality: [local/workers]
         # REMOVED 2026-12-10, owner decision (the A4500 was freed for the asset pipeline): the entries
