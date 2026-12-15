@@ -58,21 +58,26 @@ data:
       - name: Alertmanager
         uid: alertmanager
         type: alertmanager
+        access: proxy
+        url: http://alertmanager.monitoring.svc:9093
+        jsonData:
+          implementation: prometheus
       # Traces: VictoriaTraces' Jaeger-compatible endpoint, under the uid the dashboards already point at.
       # Before this row, the Shortlist dashboard's six "Traces for this window" links opened /explore with
-      # `uid=VictoriaTraces` and type `jaeger` - a datasource that was provisioned nowhere, so every one of
-      # them landed on an error. The store was fine the whole time: measured 2026-12-15,
-      # `/select/jaeger/api/services` returned 200 listing easyshortlist, kagent, orchestra-worker and
-      # orchestra-proof. This is the missing read side, not new collection.
+      # `uid=VictoriaTraces` and type `jaeger` - a datasource provisioned nowhere, so every one of them landed
+      # on an error. The store was fine the whole time: measured 2026-12-15, `/select/jaeger/api/services`
+      # returned 200 listing easyshortlist, kagent, orchestra-worker and orchestra-proof. This is the missing
+      # read side, not new collection.
+      #
+      # A whole entry, after the next `- name:` line starts: the first attempt spliced this block at
+      # Alertmanager's `type:` line, which left two `access:` keys inside one mapping and made Grafana 13
+      # refuse to start ("yaml: unmarshal errors: mapping key \"access\" already defined"). No linter in this
+      # repo parses a ConfigMap's embedded YAML, so it reached production - see the guard below.
       - name: VictoriaTraces
         uid: VictoriaTraces
         type: jaeger
         access: proxy
         url: http://victoria-traces.observability.svc:10428/select/jaeger
-        access: proxy
-        url: http://alertmanager.monitoring.svc:9093
-        jsonData:
-          implementation: prometheus
 ---
 apiVersion: v1
 kind: Service
