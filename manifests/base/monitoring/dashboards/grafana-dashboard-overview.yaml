@@ -1,3 +1,13 @@
+# Managed by GitOps. Edit panels here; Grafana reloads them within 30s.
+#
+# Consolidates the former Overview, Containers and Power dashboards (2026-12).
+# Every node_* query is scoped to job="node-exporter": malunggay-ai (.85) is
+# scraped separately (job="malunggay-node") and is not a Bakuran cluster node.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-overview
+  namespace: monitoring
 data:
   overview.json: |
     {
@@ -1251,7 +1261,7 @@ data:
                 "type": "prometheus",
                 "uid": "metrics"
               },
-              "description": "Kepler's `mode=\"dynamic\"` counters exclude idle, so they read 3 W on an idle node; the `(RAPL, measured)` series comes from the host-side sampler (modules/power-metrics.nix in bakuran-infra) and is the CPU package's own energy counter. Both are here because they answer different questions: Kepler attributes power to pods, RAPL says what the socket actually drew."
+              "description": "Kepler's `mode=\"dynamic\"` counters exclude idle, so an idle node reads ~3 W; the (RAPL, measured) series comes from the host-side sampler (bakuran-infra modules/power-metrics.nix) and is the CPU package's own energy counter. Both belong here: Kepler attributes power to pods, RAPL says what the socket drew."
             },
             {
               "id": 26,
