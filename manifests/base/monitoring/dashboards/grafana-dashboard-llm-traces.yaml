@@ -1,0 +1,542 @@
+# LLM Traces — Langfuse & VictoriaTraces - new dashboard, added 2026-12-15 with the observability blind-spot pass.
+# Every dashboard must be listed TWICE: kustomization resource AND the projected volume in
+# exporters/grafana.yaml. Adding only one is silent.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-llm-traces
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  llm-traces.json: |
+    {
+      "uid": "llm-traces",
+      "title": "LLM Traces \u2014 Langfuse & VictoriaTraces",
+      "tags": [
+        "homelab",
+        "ai",
+        "traces",
+        "langfuse"
+      ],
+      "timezone": "browser",
+      "editable": true,
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "1m",
+      "time": {
+        "from": "now-6h",
+        "to": "now"
+      },
+      "templating": {
+        "list": []
+      },
+      "annotations": {
+        "list": []
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "VictoriaTraces up",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 0,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "up{job=\"victoria-traces\"}",
+              "legendFormat": "up",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Langfuse web up",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 4,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "kube_deployment_status_replicas_ready{namespace=\"langfuse\",deployment=\"langfuse-web\"}",
+              "legendFormat": "ready",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Langfuse worker up",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 8,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "kube_deployment_status_replicas_ready{namespace=\"langfuse\",deployment=\"langfuse-worker\"}",
+              "legendFormat": "ready",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "otel-collector up",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 12,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "up{job=\"otel-collector\"}",
+              "legendFormat": "up",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "The estate fan-out: one receiver, two pipelines. Orchestra spans go to BOTH stores; everything else only to VictoriaTraces."
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "Langfuse ClickHouse CPU",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 16,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"langfuse\",container=\"clickhouse\"}[5m]))",
+              "legendFormat": "cores",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 6,
+          "type": "stat",
+          "title": "Langfuse pg connections",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 20,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(cnpg_pg_stat_activity_count{namespace=\"langfuse\"})",
+              "legendFormat": "conns",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Trace stores: CPU by container",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"langfuse\",container=~\"langfuse-web|langfuse-worker|clickhouse|redis\"}[5m]))",
+              "legendFormat": "{{container}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"observability\",container=~\"victoria-traces.*\"}[5m]))",
+              "legendFormat": "victoria-traces",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Memory by container",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (container) (container_memory_working_set_bytes{namespace=\"langfuse\",container=~\"langfuse-web|langfuse-worker|clickhouse|redis\"})",
+              "legendFormat": "{{container}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum(container_memory_working_set_bytes{namespace=\"observability\",container=~\"victoria-traces.*\"})",
+              "legendFormat": "victoria-traces",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              },
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
+        },
+        {
+          "id": 9,
+          "type": "logs",
+          "title": "Langfuse web and worker errors",
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 13
+          },
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "{k8s.namespace.name=\"langfuse\"} |~ \"(?i)error|exception|failed\"",
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "victorialogs"
+              }
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "sortOrder": "Descending",
+            "wrapLogMessage": true,
+            "enableLogDetails": true
+          }
+        },
+        {
+          "id": 10,
+          "type": "text",
+          "title": "Where each kind of answer lives",
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 21
+          },
+          "transparent": true,
+          "options": {
+            "mode": "markdown",
+            "content": "**Two stores on purpose.** VictoriaTraces keeps the estate's spans (easyshortlist HTTP/SQL, kagent plumbing, and\nsince the 2026-12-14 fan-out orchestra's too). Langfuse keeps only LLM-shaped work: generations, tokens, cost, prompt\nversions, evals. A span store does not become an eval tool by adding dashboards.\n\n**Open a trace:** Explore -> datasource **VictoriaTraces** -> `{ service.name = \"orchestra-worker\" }`. That\ndatasource is provisioned from `exporters/grafana.yaml`; before 2026-12-15 it did not exist, which is why every\n\"Traces for this window\" link on the Shortlist dashboard was a dead end.\n\n**Generation detail (tokens, cost, prompt version):** [Langfuse](http://192.168.10.88:3000) - LAN only.\n`costDetails` reads zero for `local-xtx`, `local-pool` and `local-a4500` because those models are registered at\n0/0: zero is the truthful per-token price for hardware the estate owns, not a missing number.\n\n**Still unmeasured: spans per second and per-service span counts.** The collector's telemetry endpoint (`:8889`)\nis scraped and answers `up`, but publishes no `otelcol_*` series, and VictoriaTraces exposes none either, so trace\n*volume* is the one number this page cannot chart. Enabling `service.telemetry.metrics` in the collector config is\nthe fix - a config change that needs its own validation, not a panel bolted onto this one."
+          }
+        }
+      ],
+      "links": [
+        {
+          "title": "Langfuse (LAN)",
+          "type": "link",
+          "url": "http://192.168.10.88:3000",
+          "targetBlank": true
+        },
+        {
+          "title": "Shortlist SLOs",
+          "type": "link",
+          "url": "/d/easyshortlist-slo",
+          "keepTime": true
+        }
+      ]
+    }

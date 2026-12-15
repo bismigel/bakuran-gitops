@@ -1,0 +1,611 @@
+# Jellyfin & Media Playback - new dashboard, added 2026-12-15 with the observability blind-spot pass.
+# Every dashboard must be listed TWICE: kustomization resource AND the projected volume in
+# exporters/grafana.yaml. Adding only one is silent.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-media-playback
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  media-playback.json: |
+    {
+      "uid": "media-playback",
+      "title": "Jellyfin & Media Playback",
+      "tags": [
+        "homelab",
+        "media",
+        "jellyfin"
+      ],
+      "timezone": "browser",
+      "editable": true,
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "1m",
+      "time": {
+        "from": "now-6h",
+        "to": "now"
+      },
+      "templating": {
+        "list": []
+      },
+      "annotations": {
+        "list": []
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Jellyfin ready",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 0,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "kube_deployment_status_replicas_ready{namespace=\"default\",deployment=\"jellyfin\"}",
+              "legendFormat": "ready",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "Replicas, not HTTP health: the end-to-end check is the blackbox probe below."
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Public probe",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 4,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "probe_success{instance=\"https://jellyfin.bismigel.dev/\"}",
+              "legendFormat": "probe",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "The household reaches Jellyfin through the tunnel, so tunnel + ingress + app are one number here."
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Restarts (1h)",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 8,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "increase(kube_pod_container_status_restarts_total{namespace=\"default\",pod=~\"jellyfin-.*\"}[1h])",
+              "legendFormat": "restarts",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "Client retries restart a stream at 0 ms; this counts the container, which is the honest number."
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Memory",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 12,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(container_memory_working_set_bytes{namespace=\"default\",container=\"jellyfin\"})",
+              "legendFormat": "working set",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "Transcode cache free",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 16,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "node_filesystem_avail_bytes{instance=\"192.168.10.81:9100\",mountpoint=\"/mnt/scratch\"}/1024/1024/1024",
+              "legendFormat": "free GiB",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "decgbytes",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "Jellyfin's /cache is a hostPath on .81's NVMe. When it fills, transcodes fail with 'not enough space', which looks like a playback bug to whoever is watching."
+        },
+        {
+          "id": 6,
+          "type": "stat",
+          "title": "Media pool free",
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 20,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "node_filesystem_avail_bytes{instance=\"192.168.10.82:9100\",mountpoint=\"/mnt/media\"}/1024/1024/1024",
+              "legendFormat": "free GiB",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "decgbytes",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          }
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "CPU cores (ffmpeg is the consumer)",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"default\",container=\"jellyfin\"}[5m]))",
+              "legendFormat": "jellyfin",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"default\",container=~\"jellyfin.*\"}[5m]))",
+              "legendFormat": "all containers",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              },
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          },
+          "description": "A hardware transcode costs almost no CPU; a software one costs roughly a core per 1080p stream. This is the cheapest way to see which one a session got."
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Memory working set",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(container_memory_working_set_bytes{namespace=\"default\",container=\"jellyfin\"})",
+              "legendFormat": "working set",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              },
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "External availability (5m average)",
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 13
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "avg_over_time(probe_success{instance=\"https://jellyfin.bismigel.dev/\"}[5m])",
+              "legendFormat": "availability",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              },
+              "unit": "percentunit"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
+        },
+        {
+          "id": 10,
+          "type": "timeseries",
+          "title": "Probe duration",
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 13
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "probe_duration_seconds{instance=\"https://jellyfin.bismigel.dev/\"}",
+              "legendFormat": "probe",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2
+              },
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
+        },
+        {
+          "id": 11,
+          "type": "logs",
+          "title": "Playback & transcode events (VictoriaLogs)",
+          "gridPos": {
+            "h": 9,
+            "w": 24,
+            "x": 0,
+            "y": 20
+          },
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "{k8s.deployment.name=\"jellyfin\"} |~ \"(?i)transcod|ffmpeg|playback|buffer\"",
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "victorialogs"
+              }
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "sortOrder": "Descending",
+            "wrapLogMessage": true,
+            "enableLogDetails": true
+          }
+        },
+        {
+          "id": 12,
+          "type": "text",
+          "title": "What is still not measured here",
+          "gridPos": {
+            "h": 9,
+            "w": 24,
+            "x": 0,
+            "y": 29
+          },
+          "transparent": true,
+          "options": {
+            "mode": "markdown",
+            "content": "**Honest gap:** Jellyfin publishes no Prometheus metrics, so this page shows the *box*, the *probe* and the\n*logs* - not sessions, not the transcode-vs-direct ratio, not ffmpeg fps per stream.\n\nThe missing piece is a small exporter polling `/Sessions` with the `jellyfin-watch-key` that already lives in\nthis namespace, publishing: `jellyfin_sessions_active`,\n`jellyfin_sessions{method=\"Transcode|DirectPlay|DirectStream\"}`, `jellyfin_transcode_bitrate_mbps`,\n`jellyfin_buffering_events_total`. That is one Deployment of ~100 lines, and it is the panel that would have\nanswered the 2026-12-13 stutter question in one glance instead of an API hunt through sessions."
+          }
+        }
+      ]
+    }
