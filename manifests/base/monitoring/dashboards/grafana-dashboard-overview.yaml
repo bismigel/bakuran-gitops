@@ -479,7 +479,7 @@ data:
           "gridPos": {
             "x": 18,
             "y": 1,
-            "w": 6,
+            "w": 3,
             "h": 4
           },
           "datasource": {
@@ -1029,543 +1029,608 @@ data:
           "id": 20,
           "type": "row",
           "title": "Power & Thermals (Kepler & hwmon)",
-          "collapsed": true,
+          "collapsed": false,
           "gridPos": {
             "x": 0,
             "y": 50,
             "w": 24,
             "h": 1
           },
-          "panels": [
+          "panels": []
+        },
+        {
+          "id": 21,
+          "type": "stat",
+          "title": "Cluster power (W): measured vs modelled",
+          "gridPos": {
+            "x": 0,
+            "y": 51,
+            "w": 6,
+            "h": 4
+          },
+          "targets": [
             {
-              "id": 21,
-              "type": "stat",
-              "title": "Cluster power (W): measured vs modelled",
-              "gridPos": {
-                "x": 0,
-                "y": 1,
-                "w": 6,
-                "h": 4
-              },
-              "targets": [
-                {
-                  "expr": "sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(rate(kepler_node_dram_joules_total{mode=\"dynamic\"}[5m]))",
-                  "refId": "A",
-                  "legendFormat": "measured (package+DRAM)"
-                },
-                {
-                  "expr": "sum(rate(kepler_node_platform_joules_total{mode=\"dynamic\"}[5m]))",
-                  "refId": "B",
-                  "legendFormat": "platform (model)"
-                }
+              "expr": "sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(rate(kepler_node_dram_joules_total{mode=\"dynamic\"}[5m]))",
+              "refId": "A",
+              "legendFormat": "measured (package+DRAM)"
+            },
+            {
+              "expr": "sum(rate(kepler_node_platform_joules_total{mode=\"dynamic\"}[5m]))",
+              "refId": "B",
+              "legendFormat": "platform (model)"
+            }
+          ],
+          "description": "Two different quantities, and the panel used to show only the first under the name \"cluster power\", which read as a 13x understatement (23 W vs 296 W measured 2026-11-24).\n\nA (measured) is RAPL: CPU package + DRAM, excluding idle cores, disks, board and PSU losses. B (model) is Kepler's platform estimate - `kepler_node_info` reports `platform_power_source: none` on these hosts, so nothing meters it; Kepler derives it from a per-architecture model and splits the result across containers to produce the per-pod panel below. Neither is wall draw.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "watt"
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
               ],
-              "description": "Two different quantities, and the panel used to show only the first under the name \"cluster power\", which read as a 13x understatement (23 W vs 296 W measured 2026-11-24).\n\nA (measured) is RAPL: CPU package + DRAM, excluding idle cores, disks, board and PSU losses. B (model) is Kepler's platform estimate - `kepler_node_info` reports `platform_power_source: none` on these hosts, so nothing meters it; Kepler derives it from a per-architecture model and splits the result across containers to produce the per-pod panel below. Neither is wall draw.",
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "watt"
-                }
-              },
-              "options": {
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "colorMode": "value",
-                "graphMode": "area",
-                "justifyMode": "auto",
-                "textMode": "auto",
-                "orientation": "auto"
-              },
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "textMode": "auto",
+            "orientation": "auto"
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          }
+        },
+        {
+          "id": 22,
+          "type": "stat",
+          "title": "Energy 24h: package+DRAM (kWh)",
+          "gridPos": {
+            "x": 6,
+            "y": 51,
+            "w": 6,
+            "h": 4
+          },
+          "targets": [
+            {
+              "expr": "sum(increase(kepler_node_package_joules_total{mode=\"dynamic\"}[24h])) / 3.6e6",
+              "refId": "A"
+            }
+          ],
+          "description": "Measured RAPL energy (CPU package + DRAM) over the last 24h, in kWh. Not the estate's electricity: disks, board and PSU losses are not in it, and on these hosts they dominate.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "kwatth"
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "textMode": "auto",
+            "orientation": "auto"
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          }
+        },
+        {
+          "id": 23,
+          "type": "stat",
+          "title": "Average 24h: measured (W)",
+          "gridPos": {
+            "x": 12,
+            "y": 51,
+            "w": 6,
+            "h": 4
+          },
+          "targets": [
+            {
+              "expr": "avg_over_time((sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(rate(kepler_node_dram_joules_total{mode=\"dynamic\"}[5m])))[24h:5m])",
+              "refId": "A"
+            }
+          ],
+          "description": "24h mean of total measured draw.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "watt"
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "textMode": "auto",
+            "orientation": "auto"
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          }
+        },
+        {
+          "id": 24,
+          "type": "stat",
+          "title": "Busiest node share",
+          "gridPos": {
+            "x": 18,
+            "y": 51,
+            "w": 6,
+            "h": 4
+          },
+          "targets": [
+            {
+              "expr": "max(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) / sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) * 100",
+              "refId": "A"
+            }
+          ],
+          "description": "Which node dominates the power budget.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent"
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "textMode": "auto",
+            "orientation": "auto"
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          }
+        },
+        {
+          "id": 25,
+          "type": "timeseries",
+          "title": "CPU package power by node",
+          "gridPos": {
+            "x": 0,
+            "y": 55,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "expr": "rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])",
+              "refId": "A",
+              "legendFormat": "{{instance}}"
+            },
+            {
+              "refId": "B",
+              "expr": "sum by (host) (node_cpu_package_power_watts)",
+              "legendFormat": "{{host}} package (RAPL, measured)",
               "datasource": {
                 "type": "prometheus",
                 "uid": "metrics"
               }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "watt",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": true
+              },
+              "min": 0,
+              "max": null
+            }
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "calcs": []
             },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "description": "Kepler's `mode=\"dynamic\"` counters exclude idle, so an idle node reads ~3 W; the (RAPL, measured) series comes from the host-side sampler (bakuran-infra modules/power-metrics.nix) and is the CPU package's own energy counter. Both belong here: Kepler attributes power to pods, RAPL says what the socket drew."
+        },
+        {
+          "id": 26,
+          "type": "timeseries",
+          "title": "Per-node measured total (W)",
+          "gridPos": {
+            "x": 12,
+            "y": 55,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
             {
-              "id": 22,
-              "type": "stat",
-              "title": "Energy 24h: package+DRAM (kWh)",
-              "gridPos": {
-                "x": 6,
-                "y": 1,
-                "w": 6,
-                "h": 4
+              "expr": "sum by (instance) (rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum by (instance) (rate(kepler_node_dram_joules_total{mode=\"dynamic\"}[5m]))",
+              "refId": "A",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "watt",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": true
               },
-              "targets": [
-                {
-                  "expr": "sum(increase(kepler_node_package_joules_total{mode=\"dynamic\"}[24h])) / 3.6e6",
-                  "refId": "A"
-                }
-              ],
-              "description": "Measured RAPL energy (CPU package + DRAM) over the last 24h, in kWh. Not the estate's electricity: disks, board and PSU losses are not in it, and on these hosts they dominate.",
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "kwatth"
-                }
-              },
-              "options": {
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "colorMode": "value",
-                "graphMode": "area",
-                "justifyMode": "auto",
-                "textMode": "auto",
-                "orientation": "auto"
-              },
-              "datasource": {
-                "type": "prometheus",
-                "uid": "metrics"
-              }
+              "min": 0,
+              "max": null
+            }
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "calcs": []
             },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          }
+        },
+        {
+          "id": 27,
+          "type": "timeseries",
+          "title": "Top pods by attributed power (W)",
+          "description": "An attribution, not a measurement: Kepler divides a power budget by each cgroup's CPU share, so read it as a ranking, not as watts. The budget is the platform MODEL - `kepler_node_info` reports `platform_power_source: none` on these hosts - which is why these values sum to ~296 W while RAPL measures 23 W of CPU package. It answers \"which workload is burning the most\", and it answers that well.",
+          "gridPos": {
+            "x": 0,
+            "y": 63,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
             {
-              "id": 23,
-              "type": "stat",
-              "title": "Average 24h: measured (W)",
-              "gridPos": {
-                "x": 12,
-                "y": 1,
-                "w": 6,
-                "h": 4
+              "expr": "topk(10, sum by (pod_name) (rate(kepler_container_joules_total{mode=\"dynamic\"}[5m])))",
+              "refId": "A",
+              "legendFormat": "{{pod_name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "watt",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": true
               },
-              "targets": [
-                {
-                  "expr": "avg_over_time((sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(rate(kepler_node_dram_joules_total{mode=\"dynamic\"}[5m])))[24h:5m])",
-                  "refId": "A"
-                }
-              ],
-              "description": "24h mean of total measured draw.",
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "watt"
-                }
-              },
-              "options": {
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "colorMode": "value",
-                "graphMode": "area",
-                "justifyMode": "auto",
-                "textMode": "auto",
-                "orientation": "auto"
-              },
-              "datasource": {
-                "type": "prometheus",
-                "uid": "metrics"
-              }
+              "min": 0,
+              "max": null
+            }
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "calcs": []
             },
-            {
-              "id": 24,
-              "type": "stat",
-              "title": "Busiest node share",
-              "gridPos": {
-                "x": 18,
-                "y": 1,
-                "w": 6,
-                "h": 4
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          }
+        },
+        {
+          "id": 28,
+          "type": "timeseries",
+          "title": "CPU temperature by node",
+          "description": "Package (Intel coretemp) or Tctl (AMD k10temp) per node, via node_hwmon. The label join is what picks the package sensor out of the per-core ones.",
+          "gridPos": {
+            "x": 12,
+            "y": 63,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "celsius",
+              "min": 0,
+              "max": 100,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 8,
+                "showPoints": "never"
               },
-              "targets": [
-                {
-                  "expr": "max(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) / sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) * 100",
-                  "refId": "A"
-                }
-              ],
-              "description": "Which node dominates the power budget.",
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "percent"
-                }
-              },
-              "options": {
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "colorMode": "value",
-                "graphMode": "area",
-                "justifyMode": "auto",
-                "textMode": "auto",
-                "orientation": "auto"
-              },
-              "datasource": {
-                "type": "prometheus",
-                "uid": "metrics"
-              }
-            },
-            {
-              "id": 25,
-              "type": "timeseries",
-              "title": "CPU package power by node",
-              "gridPos": {
-                "x": 0,
-                "y": 5,
-                "w": 12,
-                "h": 8
-              },
-              "targets": [
-                {
-                  "expr": "rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])",
-                  "refId": "A",
-                  "legendFormat": "{{instance}}"
-                },
-                {
-                  "refId": "B",
-                  "expr": "sum by (host) (node_cpu_package_power_watts)",
-                  "legendFormat": "{{host}} package (RAPL, measured)",
-                  "datasource": {
-                    "type": "prometheus",
-                    "uid": "metrics"
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
                   }
-                }
-              ],
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "watt",
-                  "custom": {
-                    "lineWidth": 1,
-                    "fillOpacity": 8,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "min": 0,
-                  "max": null
-                }
-              },
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "calcs": []
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "datasource": {
-                "type": "prometheus",
-                "uid": "metrics"
-              },
-              "description": "Kepler's `mode=\"dynamic\"` counters exclude idle, so an idle node reads ~3 W; the (RAPL, measured) series comes from the host-side sampler (bakuran-infra modules/power-metrics.nix) and is the CPU package's own energy counter. Both belong here: Kepler attributes power to pods, RAPL says what the socket drew."
-            },
-            {
-              "id": 26,
-              "type": "timeseries",
-              "title": "Per-node measured total (W)",
-              "gridPos": {
-                "x": 12,
-                "y": 5,
-                "w": 12,
-                "h": 8
-              },
-              "targets": [
-                {
-                  "expr": "sum by (instance) (rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum by (instance) (rate(kepler_node_dram_joules_total{mode=\"dynamic\"}[5m]))",
-                  "refId": "A",
-                  "legendFormat": "{{instance}}"
-                }
-              ],
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "watt",
-                  "custom": {
-                    "lineWidth": 1,
-                    "fillOpacity": 8,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "min": 0,
-                  "max": null
-                }
-              },
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "calcs": []
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "datasource": {
-                "type": "prometheus",
-                "uid": "metrics"
+                ]
               }
             },
-            {
-              "id": 27,
-              "type": "timeseries",
-              "title": "Top pods by attributed power (W)",
-              "description": "An attribution, not a measurement: Kepler divides a power budget by each cgroup's CPU share, so read it as a ranking, not as watts. The budget is the platform MODEL - `kepler_node_info` reports `platform_power_source: none` on these hosts - which is why these values sum to ~296 W while RAPL measures 23 W of CPU package. It answers \"which workload is burning the most\", and it answers that well.",
-              "gridPos": {
-                "x": 0,
-                "y": 13,
-                "w": 12,
-                "h": 8
-              },
-              "targets": [
-                {
-                  "expr": "topk(10, sum by (pod_name) (rate(kepler_container_joules_total{mode=\"dynamic\"}[5m])))",
-                  "refId": "A",
-                  "legendFormat": "{{pod_name}}"
-                }
-              ],
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "watt",
-                  "custom": {
-                    "lineWidth": 1,
-                    "fillOpacity": 8,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "min": 0,
-                  "max": null
-                }
-              },
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "calcs": []
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "datasource": {
-                "type": "prometheus",
-                "uid": "metrics"
-              }
-            },
-            {
-              "id": 28,
-              "type": "timeseries",
-              "title": "CPU temperature by node",
-              "description": "Package (Intel coretemp) or Tctl (AMD k10temp) per node, via node_hwmon. The label join is what picks the package sensor out of the per-core ones.",
-              "gridPos": {
-                "x": 12,
-                "y": 13,
-                "w": 12,
-                "h": 8
-              },
-              "datasource": {
-                "type": "prometheus",
-                "uid": "metrics"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "celsius",
-                  "min": 0,
-                  "max": 100,
-                  "custom": {
-                    "lineWidth": 2,
-                    "fillOpacity": 8,
-                    "showPoints": "never"
-                  },
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "green",
-                        "value": null
-                      },
-                      {
-                        "color": "yellow",
-                        "value": 70
-                      },
-                      {
-                        "color": "red",
-                        "value": 85
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "displayMode": "table",
-                  "placement": "right",
-                  "calcs": [
-                    "lastNotNull",
-                    "max"
-                  ]
-                },
-                "tooltip": {
-                  "mode": "multi"
-                }
-              },
-              "targets": [
-                {
-                  "expr": "max by (instance) (node_hwmon_temp_celsius{job=\"node-exporter\"} * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{job=\"node-exporter\",chip_name=~\"coretemp|k10temp\"} * on (instance, chip, sensor) group_left (label) node_hwmon_sensor_label{job=\"node-exporter\",label=~\"Package id 0|Tctl\"})",
-                  "refId": "A",
-                  "legendFormat": "{{instance}}",
-                  "datasource": {
-                    "type": "prometheus",
-                    "uid": "metrics"
-                  }
-                }
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull",
+                "max"
               ]
             },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
             {
-              "id": 29,
-              "type": "timeseries",
-              "title": "Drive temperature by node (NVMe)",
-              "description": "NVMe Composite sensor per node. Sustained >70 C is where these drives start throttling.",
-              "gridPos": {
-                "x": 0,
-                "y": 21,
-                "w": 24,
-                "h": 8
-              },
+              "expr": "max by (instance) (node_hwmon_temp_celsius{job=\"node-exporter\"} * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{job=\"node-exporter\",chip_name=~\"coretemp|k10temp\"} * on (instance, chip, sensor) group_left (label) node_hwmon_sensor_label{job=\"node-exporter\",label=~\"Package id 0|Tctl\"})",
+              "refId": "A",
+              "legendFormat": "{{instance}}",
               "datasource": {
                 "type": "prometheus",
                 "uid": "metrics"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "celsius",
-                  "min": 0,
-                  "max": 100,
-                  "custom": {
-                    "lineWidth": 2,
-                    "fillOpacity": 8,
-                    "showPoints": "never"
-                  },
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "green",
-                        "value": null
-                      },
-                      {
-                        "color": "yellow",
-                        "value": 70
-                      },
-                      {
-                        "color": "red",
-                        "value": 85
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "displayMode": "table",
-                  "placement": "right",
-                  "calcs": [
-                    "lastNotNull",
-                    "max"
-                  ]
-                },
-                "tooltip": {
-                  "mode": "multi"
-                }
-              },
-              "targets": [
-                {
-                  "expr": "max by (instance) (node_hwmon_temp_celsius{job=\"node-exporter\"} * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{job=\"node-exporter\",chip_name=\"nvme\"} * on (instance, chip, sensor) group_left (label) node_hwmon_sensor_label{job=\"node-exporter\",label=\"Composite\"})",
-                  "refId": "A",
-                  "legendFormat": "{{instance}}",
-                  "datasource": {
-                    "type": "prometheus",
-                    "uid": "metrics"
-                  }
-                }
-              ]
-            },
-            {
-              "id": 30,
-              "type": "stat",
-              "title": "Hottest sensor (now)",
-              "description": "Maximum across every hwmon sensor on each node \u2014 CPU, drive, board, wifi. A single number to answer 'is anything hot right now'.",
-              "gridPos": {
-                "x": 0,
-                "y": 29,
-                "w": 24,
-                "h": 4
-              },
-              "datasource": {
-                "type": "prometheus",
-                "uid": "metrics"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "celsius",
-                  "decimals": 1,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "green",
-                        "value": null
-                      },
-                      {
-                        "color": "yellow",
-                        "value": 70
-                      },
-                      {
-                        "color": "red",
-                        "value": 85
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "thresholds"
-                  }
-                },
-                "overrides": []
-              },
-              "options": {
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "colorMode": "value",
-                "graphMode": "area",
-                "justifyMode": "auto",
-                "textMode": "auto",
-                "orientation": "auto"
-              },
-              "targets": [
-                {
-                  "expr": "max by (instance) (node_hwmon_temp_celsius{job=\"node-exporter\"})",
-                  "refId": "A",
-                  "legendFormat": "{{instance}}",
-                  "datasource": {
-                    "type": "prometheus",
-                    "uid": "metrics"
-                  }
-                }
-              ]
+              }
             }
           ]
+        },
+        {
+          "id": 29,
+          "type": "timeseries",
+          "title": "Drive temperature by node (NVMe)",
+          "description": "NVMe Composite sensor per node. Sustained >70 C is where these drives start throttling.",
+          "gridPos": {
+            "x": 0,
+            "y": 71,
+            "w": 24,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "celsius",
+              "min": 0,
+              "max": 100,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 8,
+                "showPoints": "never"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "max by (instance) (node_hwmon_temp_celsius{job=\"node-exporter\"} * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{job=\"node-exporter\",chip_name=\"nvme\"} * on (instance, chip, sensor) group_left (label) node_hwmon_sensor_label{job=\"node-exporter\",label=\"Composite\"})",
+              "refId": "A",
+              "legendFormat": "{{instance}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ]
+        },
+        {
+          "id": 30,
+          "type": "stat",
+          "title": "Hottest sensor (now)",
+          "description": "Maximum across every hwmon sensor on each node \u2014 CPU, drive, board, wifi. A single number to answer 'is anything hot right now'.",
+          "gridPos": {
+            "x": 0,
+            "y": 79,
+            "w": 24,
+            "h": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "celsius",
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "textMode": "auto",
+            "orientation": "auto"
+          },
+          "targets": [
+            {
+              "expr": "max by (instance) (node_hwmon_temp_celsius{job=\"node-exporter\"})",
+              "refId": "A",
+              "legendFormat": "{{instance}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ]
+        },
+        {
+          "id": 31,
+          "type": "stat",
+          "title": "Cluster power (W)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "gridPos": {
+            "x": 21,
+            "y": 1,
+            "w": 3,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m]))",
+              "legendFormat": "kepler dynamic",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum(node_cpu_package_power_watts)",
+              "legendFormat": "RAPL measured",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "metrics"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "watt",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "description": "Two numbers on purpose: `kepler dynamic` is CPU-package energy for the Bakuran nodes with dynamic mode excluding idle (so it reads low), and `RAPL measured` is the host-side sampler on malunggay-ai. Neither is wall power - there is no smart plug, so the lab's true draw stays unmeasured."
         }
       ],
-      "description": "Cluster summary and alerts, then per-node/container detail, then power and thermals (collapsed). Consolidates the former Overview, Containers and Power dashboards; node_* queries are scoped to job=\"node-exporter\" so the malunggay-ai (.85) node never appears as one of Bakuran's three nodes."
+      "description": "Cluster summary and alerts, then per-node/container detail, then power and thermals. Consolidates the former Overview, Containers and Power dashboards; node_* queries are scoped to job=\"node-exporter\" so the malunggay-ai (.85) node never appears as one of Bakuran's three nodes."
     }
