@@ -245,6 +245,43 @@ data:
           extra_body:
             chat_template_kwargs:
               enable_thinking: false
+      # PARALLEL WORKLOADS (2026-12-15): a SECOND pool that spans both hosts, for concurrent worker runs.
+      #
+      # Why this exists rather than re-adding `.86` to `local-pool`: the owner asked on 2026-12-14 for
+      # `local-auto` to prefer the NVIDIA box, and that preference is a deliberate single-reader choice. Reverting
+      # it would silently change what `local-auto` means for every caller. Instead, `local-pool` keeps its one
+      # member for interactive and single-stream use, and callers that WANT the capacity ask for it by name.
+      #
+      # Measured 2026-12-15, the reason it was needed: four orchestra workers (each ~127k ctx, 20-70 tool calls)
+      # all landed on `local-pool`. The A4500 sat at 92-99 % with 18 797/20 470 MiB for 20+ minutes while the
+      # gaming PC idled at 0 % GPU and 0.013 tok/s. Two slots serialising four runs is not a speed problem, it is
+      # a queue.
+      #
+      # Capacity, from each host's own /props (`curl /props`): `.85` llm-qwen4 -> total_slots 2, n_ctx 126 976;
+      # `.86` -> total_slots 4, n_ctx 126 976. Six slots instead of two.
+      #
+      # The accepted cost, stated: the two hosts run DIFFERENT quants (`.85` UD-IQ3_XXS, `.86` IQ4R v4), so the
+      # same prompt can read differently depending on which member answers. That is fine for independent tasks -
+      # each request stays on one member for its whole life, and the run card records the model it used - and it
+      # is not fine for anything that must reproduce a reader, which is why this is a separate name and not a
+      # change to the default.
+      - model_name: local-pool-spread
+        litellm_params:
+          model: openai/qwen4-35b-a3b
+          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 60
+          weight: 2                     # 2 slots on the A4500
+          extra_body:
+            chat_template_kwargs:
+              enable_thinking: false
+      - model_name: local-pool-spread
+        litellm_params:
+          model: openai/qwen4-35b-a3b-iq4r-v4
+          api_base: http://192.168.10.86:8000/v1
+          api_key: os.environ/GAMING_API_KEY
+          timeout: 60
+          weight: 2                     # 4 slots on the gaming PC, but it is also the shared machine
       # --- Host-scoped aliases (2026-12-12, owner directive) -------------------------------------------------
       # The client surface names a HOST, never a backend: "the model has to be set and forget, we change on the
       # gateway/routing". A lane or reader change retargets one of these lines and no client changes at all.
