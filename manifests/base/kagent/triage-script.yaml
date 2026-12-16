@@ -60,18 +60,34 @@ data:
 
     # Watchdog is a permanent test alert: always firing, says nothing. Filtered here rather than muted in Alertmanager,
     # because muting it would also stop WatchdogMissing from noticing that delivery is dead - the only job it has.
-    # Only CRITICAL alerts earn an agent run. Warnings are the noise class: two kube-vip memory alerts at 94% of an
-    # undersized limit and a disk-space *prediction* each cost a full deepseek-flash run every time a new instance appeared,
-    # and none of them needed an agent to explain them. Watchdog stays filtered for the reason below.
-    alerts=$(curl -sf "$AM" 2>/dev/null | jq '[.[] | select(.labels.alertname != "Watchdog" and .labels.severity == "critical")]' 2>/dev/null)
+    # Only CRITICAL alerts earn a *diagnosis*. Warnings are the noise class: two kube-vip memory alerts at 94% of an
+    # undersized limit and a disk-space *prediction* each cost a full deepseek-flash run every time a new instance
+    # appeared, and none of them needed an agent to explain them.
+    #
+    # Severity is a paging policy, not a "this is mechanical" policy, and the two were being conflated: an alert whose
+    # remedy is a pre-written spec (the autofix allowlist) is exactly the one that must NOT follow the paging rule. Until
+    # 2026-12-16 this filter dropped every `warning` before the allowlist was ever read, so the one entry in it
+    # (EasyShortlistRedactionLeak, severity warning by design - a leak block fails closed) could never open an issue:
+    # the loop's autofix half was dead by a filter, not by a bug in the dispatch.
+    #
+    # So: an alert earns a run when it is critical, OR when the allowlist names it. The allowlist is read here, before
+    # the run, and its names decide; nothing else about the ordering changes.
+    af_allow_file="${AUTOFIX_ALLOWLIST:-/etc/autofix/allowlist}"
+    allowed='[]'
+    if [ -r "$af_allow_file" ]; then
+      allowed=$(awk '$1 !~ /^#/ && NF >= 3 {print $1}' "$af_allow_file" 2>/dev/null | jq -R -s 'split("\n") | map(select(length > 0))' 2>/dev/null) || allowed='[]'
+    fi
+    case "$allowed" in '['*']') ;; *) allowed='[]' ;; esac
+    alerts=$(curl -sf "$AM" 2>/dev/null | jq --argjson allowed "$allowed" '[.[] | .labels.alertname as $n | select($n != "Watchdog" and (.labels.severity == "critical" or ($allowed | index($n) != null)))]' 2>/dev/null)
     [ -z "$alerts" ] && { echo "alertmanager unreachable or empty"; exit 0; }
     n=$(echo "$alerts" | jq 'length')
     echo "firing alerts (excluding Watchdog): $n"
     [ "$n" -eq 0 ] && exit 0
 
     # One alert per run. Three was the original plan and it meant a Job could outlive its own deadline and process
-    # nothing: measured 2026-11-15, one triage took 3m20s.
-    echo "$alerts" | jq -c '.[0:1][]' | while read -r a; do
+    # nothing: measured 2026-11-15, one triage took 3m20s. Criticals sort ahead of the allowlisted warnings, so a page
+    # can never be queued behind a mechanical fix.
+    echo "$alerts" | jq -c 'sort_by(.labels.severity != "critical") | .[0:1][]' | while read -r a; do
       name=$(echo "$a" | jq -r '.labels.alertname')
       instance=$(echo "$a" | jq -r '.labels.instance // .labels.repo // "-"')
       starts=$(echo "$a" | jq -r '.startsAt // "-"')
