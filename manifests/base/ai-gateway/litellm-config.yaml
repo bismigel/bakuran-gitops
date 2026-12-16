@@ -401,6 +401,12 @@ data:
       # Deterministic screening alias pinned to the eval-verified A4500 reader (never routed through local/auto).
       - model_name: local/screening
         litellm_params:
+          # temperature 0, explicitly. This group is the one consumer of the Qwen card that is scored rather than
+          # conversed with, and its scores in docs/reference/llm-lane-screening* were taken at temperature 0 - but
+          # nothing in this file set it, so the group inherited the `.86` lane's server default of 1.0. The comment
+          # below says "pinning it here keeps production identical to the scored runs"; until now it pinned the
+          # thinking flag and not the temperature, so production was hotter than the runs it claims to match.
+          temperature: 0
           # Interim (owner decision 2026-12-10): the A4500's gemma lane is scaled to 0 so the whole
           # card is free for the asset pipeline. This name keeps answering from the gaming PC's
           # qwen4 until an eval picks the replacement - honest about itself, not a silent quality
