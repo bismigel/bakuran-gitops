@@ -1,0 +1,29 @@
+# Registers the malunggay-ai cluster (192.168.10.85, standalone single-node k3s, RTX A4500) in Bakuran's ArgoCD.
+#
+# The `argocd-manager` ServiceAccount lives in malunggay's kube-system (see manifests/base/ai/argocd-manager/)
+# and its bearer token, the CA and the server URL are one JSON item in BWS (`malunggay-argocd-cluster`,
+# project homelab-kube), because the Secret carries a credential and secrets never go in git.
+# The `config` field is a JSON string (authorized tlsClientConfig + bearerToken), stored ready-made in the item.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: malunggay-ai-cluster
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: bitwarden }
+  target:
+    name: malunggay-ai-cluster
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: cluster
+      data:
+        name: '{{ index (.value | fromJson) "name" }}'
+        server: '{{ index (.value | fromJson) "server" }}'
+        config: '{{ index (.value | fromJson) "config" }}'
+  data:
+    - secretKey: value
+      remoteRef: { key: malunggay-argocd-cluster }

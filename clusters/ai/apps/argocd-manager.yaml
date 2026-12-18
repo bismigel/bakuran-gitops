@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ai-argocd-manager
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: ai
+  source:
+    repoURL: https://github.com/bismigel/bakuran-gitops.git
+    targetRevision: main
+    path: manifests/base/ai/argocd-manager
+  destination:
+    server: https://192.168.10.85:6443
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

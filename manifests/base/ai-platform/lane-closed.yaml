@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: '3'
+  labels:
+    app: lane-closed
+  name: lane-closed
+  namespace: inference
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: lane-closed
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: lane-closed
+        lane-closed: 'true'
+    spec:
+      containers:
+        - args:
+            - "import http.server, json\ndef body(lane):\n    return json.dumps({\"\
+              error\": {\n        \"message\": f\"{lane}: this lane is switched off,\
+              \ no model is loaded on the GPU. \"\n                   f\"Switch it\
+              \ on with `lane {lane.removeprefix('llm-')}`.\",\n        \"type\":\
+              \ \"lane_closed\", \"lane\": lane, \"code\": 503}}).encode()\nclass\
+              \ H(http.server.BaseHTTPRequestHandler):\n    def _200(self):\n    \
+              \    self.send_response(200); self.send_header(\"Content-Length\",\"\
+              2\"); self.end_headers()\n        if self.command != \"HEAD\": self.wfile.write(b\"\
+              ok\")\n    def _503(self):\n        BODY = body((self.headers.get(\"\
+              Host\") or \"lane\").split(\":\")[0].split(\".\")[0])\n        self.send_response(503)\n\
+              \        self.send_header(\"Content-Type\", \"application/json\")\n\
+              \        self.send_header(\"Retry-After\", \"60\")\n        self.send_header(\"\
+              Content-Length\", str(len(BODY)))\n        self.end_headers()\n    \
+              \    if self.command != \"HEAD\":\n            self.wfile.write(BODY)\n\
+              \    def do_GET(self):\n        (self._200 if self.path.startswith(\"\
+              /health\") else self._503)()\n    do_POST = do_HEAD = do_PUT = do_DELETE\
+              \ = do_PATCH = _503\n    def log_message(self, *a):\n        pass\n\
+              http.server.ThreadingHTTPServer((\"0.0.0.0\", 8000), H).serve_forever()\n"
+          command:
+            - python3
+            - -c
+          image: python:3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+          imagePullPolicy: IfNotPresent
+          name: responder
+          ports:
+            - containerPort: 8000
+              name: http
+              protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: 8000
+              scheme: HTTP
+            initialDelaySeconds: 2
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 1
+          resources:
+            limits:
+              cpu: 200m
+              memory: 96Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30

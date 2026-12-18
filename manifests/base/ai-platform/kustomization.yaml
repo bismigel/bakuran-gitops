@@ -30,6 +30,8 @@ resources:
   - semantic-router.yaml
   - llm-qwen4.yaml
   - networkpolicy.yaml
+  - lane-closed.yaml
+  - models.yaml
 configMapGenerator:
   - name: vllm-sr-routing-policy
     namespace: inference
