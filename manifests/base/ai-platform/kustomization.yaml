@@ -28,9 +28,7 @@ resources:
   - speaches.yaml
   - infinity.yaml
   - semantic-router.yaml
-  - llm-gemma4.yaml
   - llm-qwen4.yaml
-  - vllm-moe.yaml
   - networkpolicy.yaml
 configMapGenerator:
   - name: vllm-sr-routing-policy
