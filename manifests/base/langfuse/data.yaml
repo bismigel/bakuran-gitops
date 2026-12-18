@@ -113,7 +113,7 @@ spec:
       nodeSelector: { kubernetes.io/hostname: sitaw-amd }
       containers:
         - name: clickhouse
-          image: clickhouse/clickhouse-server:24.8-alpine@sha256:b002e56ed5c16e224c312527f6fcba7e77216fec5d7a88a7828f59efc614feb5
+          image: clickhouse/clickhouse-server:26.4-alpine@sha256:2964fa4690a6fdfd942e7d9e84aaabb82a85cc3d848e191a2bd8b94e1ff641a8
           ports:
             - { containerPort: 8123, name: http }
             - { containerPort: 9000, name: native }
@@ -201,6 +201,16 @@ spec:
   resources:
     requests: { cpu: 100m, memory: 512Mi }
     limits: { memory: 1Gi }
+  # The barman plugin was missing here, so every daily ScheduledBackup failed with "cannot proceed with the
+  # backup as the cluster has no plugin configured" (2026-12-15..18), and the ClickHouse job never worked
+  # either (its shell vars were escaped as \$ -> literal key names, length 14). isWALArchiver: true is
+  # what gives point-in-time recovery, not only base backups.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: langfuse-r2
+        serverName: langfuse-pg-2026-12-14
   postgresql:
     parameters:
       max_connections: "100"

@@ -87,7 +87,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: backup
-              image: clickhouse/clickhouse-server:24.8-alpine@sha256:b002e56ed5c16e224c312527f6fcba7e77216fec5d7a88a7828f59efc614feb5
+              image: clickhouse/clickhouse-server:26.4-alpine@sha256:2964fa4690a6fdfd942e7d9e84aaabb82a85cc3d848e191a2bd8b94e1ff641a8
               env:
                 - name: CLICKHOUSE_PASSWORD
                   valueFrom: { secretKeyRef: { name: langfuse-app, key: CLICKHOUSE_PASSWORD } }
@@ -101,7 +101,7 @@ spec:
                 - |
                   set -eu
                   clickhouse-client --host langfuse-clickhouse --port 9000 --user langfuse \
-                    --query "BACKUP DATABASE default TO S3('https://c13ab6fbc2a53cfe719bca75fdc825c2.r2.cloudflarestorage.com/homelab-backups/clickhouse/langfuse/$(date +%Y-%m-%d)', '\$ACCESS_KEY_ID', '\$ACCESS_SECRET_KEY')"
+                    --query "BACKUP DATABASE default TO S3('https://c13ab6fbc2a53cfe719bca75fdc825c2.r2.cloudflarestorage.com/homelab-backups/clickhouse/langfuse/$(date +%Y-%m-%d)', '$ACCESS_KEY_ID', '$ACCESS_SECRET_KEY')"
                   # Verification, not decoration: an empty backup that "succeeded" is the failure this line exists
                   # to catch. `system.backups` records status for the last attempt.
                   clickhouse-client --host langfuse-clickhouse --port 9000 --user langfuse \
