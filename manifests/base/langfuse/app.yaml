@@ -4,7 +4,10 @@
 # collector (.87) use. Deliberately NOT published to `*.bismigel.dev`: this holds experiment data, and a public
 # hostname is a Cloudflare Access change, which is the owner's call, not a side effect of "build me Langfuse".
 #
-# Version: 3.174.0, pinned by digest on BOTH images (checks/validate refuses a bare tag: a tag can be repointed).
+# Version: 4.101.0 (v4), pinned by digest on BOTH images (checks/validate refuses a bare tag: a tag can be repointed).
+# v4 migration (2026-12-18): ClickHouse already at 26.4, the v4 data model writes to the new events tables by
+# default (LANGFUSE_MIGRATION_V4_WRITE_MODE=events_only) and the historic backfill runs automatically. Our only
+# producer is the LAN OTel collector with x-langfuse-ingestion-version: 4, the v4-compatible path.
 # Env contract taken from the upstream docker-compose for this line, not from memory:
 #   DATABASE_URL, SALT, ENCRYPTION_KEY, NEXTAUTH_SECRET, NEXTAUTH_URL,
 #   CLICKHOUSE_URL + CLICKHOUSE_MIGRATION_URL + CLICKHOUSE_USER + CLICKHOUSE_PASSWORD,
@@ -95,7 +98,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 1001, fsGroup: 1001 }
       containers:
         - name: web
-          image: langfuse/langfuse:3.174.0@sha256:c95feade8e2e4269c865264ad75a90cc8c0585d2d73eb7f86a8ef3f872b0eceb
+          image: langfuse/langfuse:4.101.0@sha256:4992628a2ba61e49224819c66a7de2aac7a0c7255ee51e1023ee492480ca0a47
           env:
             - { name: NEXTAUTH_URL, value: "http://192.168.10.88:3000" }
             - { name: TELEMETRY_ENABLED, value: "false" }
@@ -165,7 +168,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 1001, fsGroup: 1001 }
       containers:
         - name: worker
-          image: langfuse/langfuse-worker:3.174.0@sha256:4ef3ad319ff48854030c6f28c743a187ee92a0deccd4a3298f9a0885abb0965b
+          image: langfuse/langfuse-worker:4.101.0@sha256:870d9eda1a14f7667a13c2078a966a5968e932ac156f23651737d488a7729a85
           env:
             - { name: TELEMETRY_ENABLED, value: "false" }
             - { name: DATABASE_URL, valueFrom: { secretKeyRef: { name: langfuse-postgres, key: DATABASE_URL } } }
