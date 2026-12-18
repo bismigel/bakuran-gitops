@@ -79,10 +79,16 @@ data:
             #
             # One scrape accounts for the baseline of 1. A genuinely stuck generation reads 2 or more, so the
             # symptom this rule exists for - llama.cpp holding a slot and never returning - is still caught.
+              # 2026-12-18: `increase(...) == 0` was evaluated per label set, and there are eight of them (api key
+              # x model group x upstream model). While 114 requests completed in one 10-minute window (57/30/27 on
+              # three busy sets), four idle sets read 0, and `and on()` ignores labels - so the whole conjunction
+              # held and the rule sat pending on a healthy estate. `sum(increase(...)) == 0` asks the question the
+              # annotation says it asks: did ANYTHING complete in ten minutes. Measured on live VictoriaMetrics
+              # both ways: per-series returned 4 zero series, aggregated returns 0 while the sum is 114.
             expr: |
               (litellm_in_flight_requests{job="litellm"} > 1)
               and on()
-              (increase(litellm_request_total_latency_metric_count{job="litellm"}[10m]) == 0)
+              (sum(increase(litellm_request_total_latency_metric_count{job="litellm"}[10m])) == 0)
             for: 10m
             labels: { severity: warning }
             annotations:
