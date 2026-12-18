@@ -72,8 +72,11 @@ spec:
         - name: holyarrs
           # Pinned by digest, like the rest of the estate: the scan ratchet needs it, and `latest`
           # would move the app that runs the library without a diff.
-          # 1.3.32, amd64, pushed 2026-12-08 (hub.docker.com).
-          image: holyarrs/holyarrs@sha256:f6d1d03373463a198ca9cf1591f731b0164c6b422e8d0529d67935ecface0a2e
+          # 1.4.5, amd64, pushed 2026-12-17 (hub.docker.com). Renovate does not track this image
+          # (tagless digest ref), so bumps are by hand: 1.3.32 -> 1.4.5 is the 1.4.0 settings side
+          # panel / themes / Jellyfin+Emby watch release plus four fixes. No upgrade notes in the
+          # 1.4.x release bodies; state is the sqlite volume holyarrs-config.
+          image: holyarrs/holyarrs@sha256:ada26b2e0c390b478b259e99c804015b601fdddd521ed1c689d2f99012617550
           env:
             # Must match the owner of the media export, or imports fail with permission denied.
             # Measured on the NFS mount: /downloads is 1000:1000.
