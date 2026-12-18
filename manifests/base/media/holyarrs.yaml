@@ -100,6 +100,14 @@ spec:
             # is a separate NFS mount, so `link()` sees different vfsmounts and every import becomes
             # a copy. Point HolyArrs at /downloads/tv, /downloads/movies — not subPath mounts.
             - { name: media, mountPath: /downloads }
+          startupProbe:
+            # 1.4.x upgrades back up the 445 MB DB first; on this Longhorn volume that takes longer than the
+            # 5.5 min liveness budget - the pod was killed mid-upgrade twice (2026-12-18 03:18 and 03:24 UTC,
+            # exit 137) and each restart began the backup again. Hold liveness/readiness off until /login
+            # answers, for up to 30 min.
+            httpGet: { path: /login, port: http }
+            periodSeconds: 10
+            failureThreshold: 180
           readinessProbe:
             httpGet: { path: /login, port: http }
             initialDelaySeconds: 5
