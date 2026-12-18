@@ -104,11 +104,12 @@ spec:
             # 1.4.x upgrades back up the 445 MB DB first; on this Longhorn volume that takes longer than the
             # 5.5 min liveness budget - the pod was killed mid-upgrade twice (2026-12-18 03:18 and 03:24 UTC,
             # exit 137) and each restart began the backup again. Hold liveness/readiness off until /login
-            # answers, for up to 150 min: measured on this Longhorn volume 3.7 MB/s writes and the copy ~150 KB/s.
-  # 445 MB at 150 KB/s is ~50 min; 180 (30 min) was still too short.
+            # answers, for up to 600 min (periodSeconds 10 x failureThreshold 3600): measured on this Longhorn
+            # volume the pre-update backup took 88 min (03:55 -> 05:23 UTC) and step 1 of the 44-step 0186 ->
+            # 0232 migration then took 4 min; 150 min expired while it was still migrating.
             httpGet: { path: /login, port: http }
             periodSeconds: 10
-            failureThreshold: 900
+            failureThreshold: 3600
           readinessProbe:
             httpGet: { path: /login, port: http }
             initialDelaySeconds: 5
