@@ -8,8 +8,17 @@ metadata:
   namespace: argocd
 spec:
   goTemplate: true
+  # Explicit list, not `clusters: {}`: the clusters generator enrols every cluster registered in
+  # ArgoCD, and malunggay-ai (.85) got enrolled on 2026-12-18 when it was registered - producing
+  # `node-exporter-malunggay-ai` in project prod, rejected with InvalidSpecError (no prod destination
+  # for .85) and flapping ArgoCDAppUnhealthy. malunggay-ai does not take this DaemonSet anyway: its
+  # node_exporter runs on the NixOS host (bakuran-infra) and a second one would collide on :9100.
+  # A list generator keeps the one cluster that needs it, and a future cluster is added here on purpose.
   generators:
-    - clusters: {}
+    - list:
+        elements:
+          - name: in-cluster
+            server: https://kubernetes.default.svc
   template:
     metadata:
       name: 'node-exporter-{{.name}}'
