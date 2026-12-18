@@ -1,0 +1,32 @@
+# Malunggay-ai's root: the app-of-apps for the standalone AI cluster (.85, RTX A4500).
+# Same shape as clusters/prod/root.yaml. Applied once by hand on 2026-12-18, after the cluster was
+# registered in ArgoCD through manifests/base/argocd-clusters/malunggay.yaml:
+#   kubectl apply -f clusters/ai/root.yaml
+# Its children live in clusters/ai/apps (Applications) and clusters/ai/projects (AppProject `ai`).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root-ai
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/bismigel/bakuran-gitops.git
+      targetRevision: main
+      path: clusters/ai/apps
+      directory:
+        recurse: true
+    - repoURL: https://github.com/bismigel/bakuran-gitops.git
+      targetRevision: main
+      path: clusters/ai/projects
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

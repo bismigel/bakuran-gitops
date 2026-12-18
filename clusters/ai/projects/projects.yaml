@@ -1,0 +1,26 @@
+# AppProject for the malunggay-ai cluster (.85, standalone k3s). The blast-radius boundary for every
+# Application that targets https://192.168.10.85:6443; namespaces and cluster-scoped kinds must be
+# listed explicitly so an Application cannot write anywhere else.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: ai
+  namespace: argocd
+spec:
+  description: Malunggay-ai standalone cluster (.85, RTX A4500) - ai-gateway and inference
+  sourceRepos:
+    - https://github.com/bismigel/bakuran-gitops.git
+    - https://charts.external-secrets.io
+  destinations:
+    - { server: 'https://192.168.10.85:6443', namespace: ai-gateway }
+    - { server: 'https://192.168.10.85:6443', namespace: inference }
+    - { server: 'https://192.168.10.85:6443', namespace: external-secrets }
+    - { server: 'https://192.168.10.85:6443', namespace: kube-system }
+  clusterResourceWhitelist:
+    - { group: '', kind: Namespace }
+    - { group: 'rbac.authorization.k8s.io', kind: ClusterRole }
+    - { group: 'rbac.authorization.k8s.io', kind: ClusterRoleBinding }
+    - { group: 'apiextensions.k8s.io', kind: CustomResourceDefinition }
+    - { group: 'admissionregistration.k8s.io', kind: MutatingWebhookConfiguration }
+    - { group: 'admissionregistration.k8s.io', kind: ValidatingWebhookConfiguration }
+    - { group: 'external-secrets.io', kind: ClusterSecretStore }
