@@ -100,7 +100,7 @@
       "CVE-2026-77408",
       "CVE-2026-77411"
     ],
-    "postgres:17-alpine": [
+    "postgres:19-alpine": [
       "CVE-2025-68121"
     ]
   }
