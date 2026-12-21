@@ -384,6 +384,13 @@ data:
       # NOT wired: local/vision. The only reachable alternative is the same gemma-4-26b text lane, and a text
       # answer to an image request is a wrong answer that looks right - failing is the honest outcome there.
       fallbacks:
+        # 2026-12-21: while `.86` is unreachable (connection refused on :8000), a streaming request
+        # to `local-pool` failed with `Connection error` and LiteLLM did NOT retry onto the group's
+        # healthy `.85` member; the error propagated through envoy -> `local/auto` 500, then the envoy
+        # deployment cooled down for ~60 s and callers got 429 `No deployments available`. Fall back
+        # the whole group to `local-a4500` (the A4500 qwen4 lane, same capability) so a dead `.86`
+        # member never takes `local/auto` down. No entry needed in the healthy case.
+        - local-pool: [local-a4500]
         # The pool's preference is expressed here, not as a second member: a healthy `.85` takes every
         # `local-pool` request, and a `.85` that is down falls through to the gaming PC's 4 slots instead of
         # failing the caller. `local-xtx` is the existing host-scoped alias below - one definition, not a copy.
