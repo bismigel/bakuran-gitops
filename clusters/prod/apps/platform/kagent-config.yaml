@@ -1,7 +1,6 @@
-# The kustomize half of kagent: the namespace and the ExternalSecret that carries the model key. The
-# chart is a separate Application because ArgoCD can express one source per Application here, and the
-# controller crashes without the secret - it panics on a nil database manager rather than reporting the
-# missing key, so this has to exist first.
+# The leftover kagent namespace + triage-state PVC after kagent itself, both agents and the triage loop were
+# removed 2026-12-21 (owner: scrapping diagnose/triage). PVCs and namespaces are never deleted (ADR 0002,
+# protect-stateful-objects), so they stay declared here rather than being pruned; nothing runs in them.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
