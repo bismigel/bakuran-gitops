@@ -25,7 +25,7 @@ spec:
         - - name: pods
             inline:
               container:
-                image: registry.k8s.io/kubectl:v1.34.5@sha256:c7bf8cf6e79f474fda2623a7b98572a1b909c4d912b05062b444ffe79883fdbe
+                image: registry.k8s.io/kubectl:v1.38.0@sha256:7e9c684fa950b451d3e0a1a70f58ed5896873280819abdf83987bddbac65e9c5
                 command: [/bin/kubectl]
                 args:
                   - "-n"
@@ -40,7 +40,7 @@ spec:
         - - name: events
             inline:
               container:
-                image: registry.k8s.io/kubectl:v1.34.5@sha256:c7bf8cf6e79f474fda2623a7b98572a1b909c4d912b05062b444ffe79883fdbe
+                image: registry.k8s.io/kubectl:v1.38.0@sha256:7e9c684fa950b451d3e0a1a70f58ed5896873280819abdf83987bddbac65e9c5
                 command: [/bin/kubectl]
                 args:
                   - "-n"
@@ -54,7 +54,7 @@ spec:
         - - name: logs
             inline:
               container:
-                image: registry.k8s.io/kubectl:v1.34.5@sha256:c7bf8cf6e79f474fda2623a7b98572a1b909c4d912b05062b444ffe79883fdbe
+                image: registry.k8s.io/kubectl:v1.38.0@sha256:7e9c684fa950b451d3e0a1a70f58ed5896873280819abdf83987bddbac65e9c5
                 command: [/bin/kubectl]
                 args:
                   - "-n"

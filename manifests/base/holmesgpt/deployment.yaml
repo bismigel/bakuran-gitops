@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: holmes
-          image: robustadev/holmes:0.48.0@sha256:49cfe53bebee2d4c956846d00d448b11c37e47a661f0e12667abaf8529693eba
+          image: robustadev/holmes:0.50.0@sha256:4003351d21897f36d0b30b68a69574683f944246e018415bf90a600992de5a9a
           command: ["python3", "-u", "server.py"]   # the upstream entrypoint: serves /api on 5050
           ports:
             - {name: http, containerPort: 5050}

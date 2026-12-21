@@ -78,7 +78,7 @@ spec:
           # notes say every version before 1.4.7 must update - on 1.4.5 every lookup came back
           # 404 not_found (metadata server gone), so add-by-name was impossible (2026-12-20).
           # State is the sqlite volume holyarrs-config; upgrades back it up first.
-          image: holyarrs/holyarrs@sha256:0671bfae070ef5cb5c2b0f2644112be543d74a9af6411081d5fa719e621e040b
+          image: holyarrs/holyarrs@sha256:fb4b750efd50dbe01359d6505f7106176d36dfb0c48535262869e1fd0355bc82
           env:
             # Must match the owner of the media export, or imports fail with permission denied.
             # Measured on the NFS mount: /downloads is 1000:1000.

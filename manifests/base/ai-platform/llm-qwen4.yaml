@@ -41,7 +41,7 @@ spec:
       runtimeClassName: nvidia
       containers:
         - name: llama-server
-          image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:8ea427ae20c168110d9c6cbbcb0bc9f0d4578ca9223d402906aa1910103e69e5
           command: ["/app/llama-server"]
           args:
             - "-m"

@@ -134,7 +134,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: extproc
-          image: ghcr.io/vllm-project/semantic-router/extproc:latest@sha256:a138b9d6f4a7707cdad65a515b82c17965dfa5f5256a19e1033b8e20bc715b25
+          image: ghcr.io/vllm-project/semantic-router/extproc:latest@sha256:cd7db94cb960aeecb49b4cdd56b45519eae7405237a0e855a5179aff3dba1cf5
           args:
             - -gateway=extproc
             - -config=/app/config/config.yaml
@@ -225,7 +225,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: envoy
-          image: docker.io/envoyproxy/envoy:v1.33.2@sha256:e2baf0b155d0f54881b54621fdd997e3ec81dc6454f299d4e590afe18256a176
+          image: docker.io/envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
           args:
             - -c
             - /etc/envoy/envoy.yaml

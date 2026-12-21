@@ -53,7 +53,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: migrate
-          image: ghcr.io/plannotator/artifact-server:v0.1.2@sha256:e832267831dddd905d158aeeb6b331ef314c7d4737c8769d7bd335b91bd43055
+          image: ghcr.io/plannotator/artifact-server:v0.2.0@sha256:a8addd4b2277fe18e40e9d37fa8c736e4924b67fefff76ec042342e47ae29092
           args: ["migrate", "apply"]
           env:
             - name: ARTIFACT_SERVER_DATABASE_URL_FILE
@@ -131,7 +131,7 @@ spec:
               app.kubernetes.io/name: artifact-server
       containers:
         - name: artifact-server
-          image: ghcr.io/plannotator/artifact-server:v0.1.2@sha256:e832267831dddd905d158aeeb6b331ef314c7d4737c8769d7bd335b91bd43055
+          image: ghcr.io/plannotator/artifact-server:v0.2.0@sha256:a8addd4b2277fe18e40e9d37fa8c736e4924b67fefff76ec042342e47ae29092
           args: ["start-external-storage", "--host", "0.0.0.0", "--port", "8787"]
           ports:
             - { name: http, containerPort: 8787, protocol: TCP }
@@ -269,7 +269,7 @@ spec:
             seccompProfile: { type: RuntimeDefault }
           containers:
             - name: cleanup-staging
-              image: ghcr.io/plannotator/artifact-server:v0.1.2@sha256:e832267831dddd905d158aeeb6b331ef314c7d4737c8769d7bd335b91bd43055
+              image: ghcr.io/plannotator/artifact-server:v0.2.0@sha256:a8addd4b2277fe18e40e9d37fa8c736e4924b67fefff76ec042342e47ae29092
               args: ["maintenance", "cleanup-staging", "--once", "--mode", "external-storage", "--limit", "100"]
               env:
                 - name: ARTIFACT_SERVER_API_TOKEN_FILE
