@@ -89,18 +89,23 @@ spec:
       tags: []
       diskType: filesystem
     wdc:
-      # 465 GB WDC WD5000AAKX, added 2026-11-25 as a replica store. It has 42 306 power-on hours, so
-      # it is a *second* store, never the only place a volume lives: a failure costs one copy of a
-      # volume, where the same drive holding the media library would cost the library. SMART: PASSED,
-      # 0 reallocated, 0 pending.
-      #
-      # 30 GiB reserved: small disk, and a replica store that fills stops rebuilding.
-      path: /mnt/longhorn-wdc
-      allowScheduling: true
-      storageReserved: 32212254720
-      evictionRequested: false
-      tags: []
-      diskType: filesystem
+        # 465 GB WDC WD5000AAKX, added 2026-11-25 as a replica store. 42 306 power-on hours;
+        # SMART PASSED / 0 reallocated / 0 pending when added.
+        #
+        # RETIRED from Longhorn scheduling 2026-12-21 (allowScheduling=false, evictionRequested=true).
+        # Measured under Longhorn load: 87% utilisation at 64 read + 38 write IOPS, average latency
+        # 312 ms read / 221 ms write, while sitaw's Toshiba HDD was 28% / 11 ms and the NVMe 6% /
+        # 0.8 ms. 17 replicas of random 4 kB I/O starve this 2011-era HDD; the engine's 8 s R/W timeout
+        # then marks a replica ERR, Longhorn rebuilds the replacement on the disk with the most free
+        # space (this one, 406 GiB), and that load starves it further - keeping 1-7 volumes degraded
+        # for days and pushing sitaw-amd load to ~40. The estate needs 239 GiB provisioned / 47 GiB
+        # actual (x2 = 94 GiB) and has >1.4 TiB on NVMe/SSD/Toshiba without this disk.
+        path: /mnt/longhorn-wdc
+        allowScheduling: false
+        storageReserved: 32212254720
+        evictionRequested: true
+        tags: []
+        diskType: filesystem
     backup-sd:
       # `/mnt/backup-sd` is a USB card reader that also carries the weekly media mirror, so it is
       # capacity and not speed: a replica rebuilt onto it measured 2.5-8 MiB/s (2026-11-24), the
