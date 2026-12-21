@@ -1050,17 +1050,17 @@ data:
           },
           "targets": [
             {
-              "expr": "sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(rate(kepler_node_dram_joules_total{mode=\"dynamic\"}[5m]))",
+              "expr": "sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m]))",
               "refId": "A",
-              "legendFormat": "measured (package+DRAM)"
+              "legendFormat": "measured (package)"
             },
             {
-              "expr": "sum(rate(kepler_node_platform_joules_total{mode=\"dynamic\"}[5m]))",
+              "expr": "sum(rate(kepler_node_cpu_joules_total{zone=\"core\"}[5m]))",
               "refId": "B",
-              "legendFormat": "platform (model)"
+              "legendFormat": "core zone (measured)"
             }
           ],
-          "description": "Two different quantities, and the panel used to show only the first under the name \"cluster power\", which read as a 13x understatement (23 W vs 296 W measured 2026-11-24).\n\nA (measured) is RAPL: CPU package + DRAM, excluding idle cores, disks, board and PSU losses. B (model) is Kepler's platform estimate - `kepler_node_info` reports `platform_power_source: none` on these hosts, so nothing meters it; Kepler derives it from a per-architecture model and splits the result across containers to produce the per-pod panel below. Neither is wall draw.",
+          "description": "Two different quantities, and the panel used to show only the first under the name \"cluster power\", which read as a 13x understatement (23 W vs 296 W measured 2026-11-24).\n\nA (measured) is RAPL package energy, excluding idle cores, disks, board and PSU losses. B is the measured core-zone subset from the same RAPL package.iners to produce the per-pod panel below. Neither is wall draw.",
           "fieldConfig": {
             "defaults": {
               "unit": "watt"
@@ -1097,7 +1097,7 @@ data:
           },
           "targets": [
             {
-              "expr": "sum(increase(kepler_node_package_joules_total{mode=\"dynamic\"}[24h])) / 3.6e6",
+              "expr": "sum(increase(kepler_node_cpu_joules_total{zone=\"package\"}[24h])) / 3.6e6",
               "refId": "A"
             }
           ],
@@ -1138,7 +1138,7 @@ data:
           },
           "targets": [
             {
-              "expr": "avg_over_time((sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(rate(kepler_node_dram_joules_total{mode=\"dynamic\"}[5m])))[24h:5m])",
+              "expr": "avg_over_time((sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])))[24h:5m])",
               "refId": "A"
             }
           ],
@@ -1179,7 +1179,7 @@ data:
           },
           "targets": [
             {
-              "expr": "max(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) / sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) * 100",
+              "expr": "max(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])) / sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])) * 100",
               "refId": "A"
             }
           ],
@@ -1220,7 +1220,7 @@ data:
           },
           "targets": [
             {
-              "expr": "rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])",
+              "expr": "rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])",
               "refId": "A",
               "legendFormat": "{{instance}}"
             },
@@ -1276,7 +1276,7 @@ data:
           },
           "targets": [
             {
-              "expr": "sum by (instance) (rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum by (instance) (rate(kepler_node_dram_joules_total{mode=\"dynamic\"}[5m]))",
+              "expr": "sum by (node_name) (rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m]))",
               "refId": "A",
               "legendFormat": "{{instance}}"
             }
@@ -1323,7 +1323,7 @@ data:
           },
           "targets": [
             {
-              "expr": "topk(10, sum by (pod_name) (rate(kepler_container_joules_total{mode=\"dynamic\"}[5m])))",
+              "expr": "topk(10, sum by (pod_name) (rate(kepler_pod_cpu_joules_total{zone=\"package\"}[5m])))",
               "refId": "A",
               "legendFormat": "{{pod_name}}"
             }
@@ -1582,7 +1582,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m]))",
+              "expr": "sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m]))",
               "legendFormat": "kepler dynamic",
               "datasource": {
                 "type": "prometheus",
@@ -1661,7 +1661,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "(sum(node_cpu_package_power_watts) + sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts))",
+              "expr": "(sum(node_cpu_package_power_watts) + sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts))",
               "legendFormat": "Measured draw",
               "datasource": {
                 "type": "prometheus",
@@ -1719,7 +1719,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "(sum(node_cpu_package_power_watts) + sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts)) / 1000 * 0.18786 * 730",
+              "expr": "(sum(node_cpu_package_power_watts) + sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts)) / 1000 * 0.18786 * 730",
               "legendFormat": "Cost / month",
               "datasource": {
                 "type": "prometheus",
@@ -1785,7 +1785,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "(sum(node_cpu_package_power_watts) + sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts)) / 1000 * 730",
+              "expr": "(sum(node_cpu_package_power_watts) + sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts)) / 1000 * 730",
               "legendFormat": "kWh / month",
               "datasource": {
                 "type": "prometheus",
@@ -1843,7 +1843,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "100 * ((sum(node_cpu_package_power_watts) + sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts)) / 1000 * 730) / 906.544",
+              "expr": "100 * ((sum(node_cpu_package_power_watts) + sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])) + sum(DCGM_FI_DEV_POWER_USAGE) + sum(amd_gpu_power_watts)) / 1000 * 730) / 906.544",
               "legendFormat": "Share of last bill",
               "datasource": {
                 "type": "prometheus",
@@ -1918,7 +1918,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) / 1000 * 0.18786 * 24",
+              "expr": "sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])) / 1000 * 0.18786 * 24",
               "legendFormat": "CPU package - .80-.82 (Kepler, floor)",
               "datasource": {
                 "type": "prometheus",
@@ -2024,7 +2024,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "(sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m]))) / 1000 * 0.18786 * 730",
+              "expr": "(sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m]))) / 1000 * 0.18786 * 730",
               "legendFormat": "calamansi/patola/sitaw (.80-.82) - Kepler floor",
               "datasource": {
                 "type": "prometheus",
@@ -2106,7 +2106,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "sum(rate(kepler_node_package_joules_total{mode=\"dynamic\"}[5m])) / 1000 * 0.18786 * 24",
+              "expr": "sum(rate(kepler_node_cpu_joules_total{zone=\"package\"}[5m])) / 1000 * 0.18786 * 24",
               "legendFormat": ".80-.82 (Kepler floor)",
               "datasource": {
                 "type": "prometheus",
