@@ -29,6 +29,11 @@ metadata:
   name: patola-thinkcentre
   namespace: longhorn-system
 spec:
+  # Longhorn looks up the Kubernetes node by spec.name (not metadata.name). Without it the node
+  # controller fails with "no node name provided to check node down or deleted" and the replica
+  # scheduler skips the node - on 2026-12-21 only sitaw-amd had it, so every rebuild landed there
+  # and the rebuild storm kept 1-7 volumes degraded around the clock.
+  name: patola-thinkcentre
   allowScheduling: true
   tags: []
   disks:
@@ -53,6 +58,11 @@ metadata:
   name: sitaw-amd
   namespace: longhorn-system
 spec:
+  # Longhorn looks up the Kubernetes node by spec.name (not metadata.name). Without it the node
+  # controller fails with "no node name provided to check node down or deleted" and the replica
+  # scheduler skips the node - on 2026-12-21 only sitaw-amd had it, so every rebuild landed there
+  # and the rebuild storm kept 1-7 volumes degraded around the clock.
+  name: sitaw-amd
   allowScheduling: true
   tags:
     - large-disk
@@ -123,6 +133,11 @@ metadata:
   name: calamansi-intel
   namespace: longhorn-system
 spec:
+  # Longhorn looks up the Kubernetes node by spec.name (not metadata.name). Without it the node
+  # controller fails with "no node name provided to check node down or deleted" and the replica
+  # scheduler skips the node - on 2026-12-21 only sitaw-amd had it, so every rebuild landed there
+  # and the rebuild storm kept 1-7 volumes degraded around the clock.
+  name: calamansi-intel
   allowScheduling: true
   tags:
     - large-disk
