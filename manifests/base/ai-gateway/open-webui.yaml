@@ -96,8 +96,8 @@ spec:
         fsGroup: 0
       containers:
         - name: open-webui
-          # v0.13.4, pinned by digest (matches nixpkgs open-webui 0.13.4). amd64.
-          image: ghcr.io/open-webui/open-webui:v0.13.4@sha256:d5168bfbc28609eff5bea1b438dd864cf64d185cf6582c02244865e18385b901
+          # v0.14.3 (latest release, 2026-12-18, includes security fixes), pinned by digest. amd64.
+          image: ghcr.io/open-webui/open-webui:v0.14.3@sha256:49abb55aed2a250949a39c37078a997b8ab3df6a4dee1affc3e52f706349d076
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
