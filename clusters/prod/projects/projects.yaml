@@ -46,7 +46,7 @@ spec:
     - https://charts.external-secrets.io
     - https://kubernetes.github.io/ingress-nginx
     - https://open-telemetry.github.io/opentelemetry-helm-charts
-    - https://sustainable-computing-io.github.io/kepler-helm-chart
+    - quay.io/sustainable_computing_io/charts
     # CloudNativePG, for Forgejo's database as a two-instance cluster (story 8.5). The operator is a
     # cluster-wide controller, so its namespace is a real widening and is listed separately below.
     - https://cloudnative-pg.github.io/charts

@@ -263,8 +263,8 @@ data:
               instance: 'gaming.lan'
               host: 'gaming-pc'
       - job_name: 'kepler'
-        # Power exporter (hostNetwork, so each pod IP is its node IP). Scrape the
-        # pods directly — scraping the Service would load-balance across nodes and
+          # Power exporter. Chart 0.14.3 dropped hostNetwork/hostPort 9102 and listens on
+          # 28282, so scrape each pod IP directly — scraping the Service would load-balance
         # give each node's series intermittent gaps. honor_labels keeps kepler's
         # own `instance=<node>` label instead of the scrape address.
         honor_labels: true
@@ -276,7 +276,7 @@ data:
             regex: kepler
           - source_labels: [__address__]
             regex: '([^:]+)(?::\d+)?'
-            replacement: '$1:9102'
+            replacement: '$1:28282'
             target_label: __address__
       - job_name: 'kubelet-cadvisor'
         # Per-container CPU / memory / throttling. This is the only source of
