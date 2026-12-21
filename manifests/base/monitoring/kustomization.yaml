@@ -42,9 +42,7 @@ resources:
   - exporters/cloudflare-edge-exporter.yaml
   - exporters/etcd-metrics-proxy.yaml
   - exporters/grafana-pg.yaml
-  - exporters/gaming-metrics-auth.yaml
   - dashboards/grafana-dashboard-ai-host.yaml
-  - dashboards/grafana-dashboard-gaming-pc.yaml
   - dashboards/grafana-dashboard-llm-traces.yaml
   - dashboards/grafana-dashboard-media-playback.yaml
   - dashboards/grafana-dashboard-alerts.yaml

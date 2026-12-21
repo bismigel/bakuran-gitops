@@ -122,7 +122,6 @@ spec:
             - { name: storage, mountPath: /storage }
             - { name: ai-ca-bundle, mountPath: /etc/prometheus/ai-ca, readOnly: true }
             - { name: litellm-metrics-token, mountPath: /etc/prometheus/litellm-token, readOnly: true }
-            - { name: gaming-metrics-token, mountPath: /etc/prometheus/gaming-token, readOnly: true }
           resources:
             # 768Mi was an observer's limit. The production store OOMKilled at 680Mi on 2026-11-21, and
             # every vmalert rule failed for ~5 minutes while the store restarted. 2Gi is the measured
@@ -156,9 +155,6 @@ spec:
           configMap: { name: ai-ca-bundle }
         - name: litellm-metrics-token
           secret: { secretName: litellm-metrics-token }
-        # The gaming PC's llama.cpp key: it authenticates the `.86` scrape job below and nothing else.
-        - name: gaming-metrics-token
-          secret: { secretName: gaming-metrics-token }
 ---
 apiVersion: v1
 kind: Service

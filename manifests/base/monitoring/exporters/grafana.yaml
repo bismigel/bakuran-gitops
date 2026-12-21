@@ -234,14 +234,13 @@ spec:
           # file instead of a 20KB blob, and the review diff stays readable.
           projected:
             sources:
-              # 9 dashboards after the 2026-12 consolidation (14 flat -> 7 consolidated + 2 AI dashboards).
+              # 9 dashboards: 7 consolidated + 2 AI dashboards, after retiring the dead radiance-only gaming-pc one.
               - configMap: { name: grafana-dashboard-overview }
               - configMap: { name: grafana-dashboard-storage }
               - configMap: { name: grafana-dashboard-control-plane }
               - configMap: { name: grafana-dashboard-edge }
               - configMap: { name: grafana-dashboard-network }
               - configMap: { name: grafana-dashboard-ai-host }
-              - configMap: { name: grafana-dashboard-gaming-pc }
               - configMap: { name: grafana-dashboard-llm-traces }
               - configMap: { name: grafana-dashboard-media-playback }
               - configMap: { name: grafana-dashboard-llm }
