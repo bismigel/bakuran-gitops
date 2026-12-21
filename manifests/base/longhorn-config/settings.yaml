@@ -70,6 +70,9 @@ value: least-effort
 # 2. replica-auto-balance-disk-pressure-percentage was 90. A disk at 90 % used has 10 % free, which is below the 25 %
 #    `storage-minimal-available-percentage` floor - so the rebalance would start evacuating a disk at the point the pool
 #    can no longer accept what it moves. 80 leaves a margin where both ends of that move are legal.
+apiVersion: longhorn.io/v1beta2
+kind: Setting
+metadata:
   name: replica-soft-anti-affinity
   namespace: longhorn-system
 value: "false"
