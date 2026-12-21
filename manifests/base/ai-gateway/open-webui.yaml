@@ -1,3 +1,43 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: malunggay-open-webui
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-nvme
+  volumeMode: Filesystem
+  local:
+    path: /mnt/models/openwebui
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - malunggay-ai
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: open-webui-data
+  namespace: ai-gateway
+  labels:
+    app: open-webui
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-nvme
+  volumeMode: Filesystem
+  volumeName: malunggay-open-webui
+  resources:
+    requests:
+      storage: 20Gi
+---
 # Open WebUI - the voice-capable chat app in front of LiteLLM (2026-12-21).
 #
 # Served at https://chat.lan (its own hostname: Open WebUI cannot run under a subpath). The browser
@@ -11,8 +51,9 @@
 #   TTS: OpenAI-compatible -> local-tts (Kokoro-82M fp16 via speaches), default voice af_heart
 # The API key is LiteLLM's master key from the existing litellm-secrets Secret (same namespace) so no
 # new secret has to be written down or synced; it is injected with valueFrom, never in git.
-# State (SQLite DB, uploads, settings) is on the host's NVMe at /mnt/models/openwebui, the same disk
-# the models PVC uses. One replica + Recreate because SQLite is single-writer.
+# State (SQLite DB, uploads, settings) is on the host's NVMe at /mnt/models/openwebui via a local-nvme
+# static PV/PVC (hostPath is forbidden by the namespace's PodSecurity baseline). One replica + Recreate
+# because SQLite is single-writer.
 apiVersion: v1
 kind: Service
 metadata:
@@ -146,9 +187,8 @@ spec:
               mountPath: /app/backend/data
       volumes:
         - name: data
-          hostPath:
-            path: /mnt/models/openwebui
-            type: DirectoryOrCreate
+          persistentVolumeClaim:
+            claimName: open-webui-data
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
