@@ -1,0 +1,179 @@
+# Open WebUI - the voice-capable chat app in front of LiteLLM (2026-12-21).
+#
+# Served at https://chat.lan (its own hostname: Open WebUI cannot run under a subpath). The browser
+# microphone requires a secure context, so TLS is mandatory; the certificate is the existing llm-tls
+# secret with chat.lan added to its SANs (same malunggay-ca issuer).
+#
+# Chat goes to the in-cluster LiteLLM service (http, no CA trust needed inside the cluster):
+#   OPENAI_API_BASE_URL -> litellm.ai-gateway.svc.cluster.local:4000/v1
+# Voice:
+#   STT: OpenAI-compatible -> local-stt (faster-whisper-large-v3 on the 1660 Super via speaches)
+#   TTS: OpenAI-compatible -> local-tts (Kokoro-82M fp16 via speaches), default voice af_heart
+# The API key is LiteLLM's master key from the existing litellm-secrets Secret (same namespace) so no
+# new secret has to be written down or synced; it is injected with valueFrom, never in git.
+# State (SQLite DB, uploads, settings) is on the host's NVMe at /mnt/models/openwebui, the same disk
+# the models PVC uses. One replica + Recreate because SQLite is single-writer.
+apiVersion: v1
+kind: Service
+metadata:
+  name: open-webui
+  namespace: ai-gateway
+  labels:
+    app: open-webui
+spec:
+  type: ClusterIP
+  selector:
+    app: open-webui
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: open-webui
+  namespace: ai-gateway
+  labels:
+    app: open-webui
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: open-webui
+  template:
+    metadata:
+      labels:
+        app: open-webui
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: malunggay-ai
+      securityContext:
+        fsGroup: 0
+      containers:
+        - name: open-webui
+          # v0.13.4, pinned by digest (matches nixpkgs open-webui 0.13.4). amd64.
+          image: ghcr.io/open-webui/open-webui:v0.13.4@sha256:d5168bfbc28609eff5bea1b438dd864cf64d185cf6582c02244865e18385b901
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: WEBUI_URL
+              value: "https://chat.lan"
+            - name: WEBUI_AUTH
+              value: "True"
+            # Keep the env file the source of truth; the admin UI then cannot drift away from git.
+            - name: ENABLE_PERSISTENT_CONFIG
+              value: "False"
+            - name: ENABLE_OPENAI_API
+              value: "True"
+            - name: OPENAI_API_BASE_URL
+              value: "http://litellm.ai-gateway.svc.cluster.local:4000/v1"
+            - name: OPENAI_API_BASE_URLS
+              value: "http://litellm.ai-gateway.svc.cluster.local:4000/v1"
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-secrets
+                  key: LITELLM_MASTER_KEY
+            - name: OPENAI_API_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-secrets
+                  key: LITELLM_MASTER_KEY
+            - name: ENABLE_OLLAMA_API
+              value: "False"
+            # Voice input: OpenAI-compatible STT -> LiteLLM local-stt -> speaches whisper-large-v3.
+            - name: AUDIO_STT_ENGINE
+              value: "openai"
+            - name: AUDIO_STT_MODEL
+              value: "local-stt"
+            - name: AUDIO_STT_OPENAI_API_BASE_URL
+              value: "http://litellm.ai-gateway.svc.cluster.local:4000/v1"
+            - name: AUDIO_STT_OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-secrets
+                  key: LITELLM_MASTER_KEY
+            # Voice output: OpenAI-compatible TTS -> LiteLLM local-tts -> speaches Kokoro-82M.
+            - name: AUDIO_TTS_ENGINE
+              value: "openai"
+            - name: AUDIO_TTS_MODEL
+              value: "local-tts"
+            - name: AUDIO_TTS_VOICE
+              value: "af_heart"
+            - name: AUDIO_TTS_OPENAI_API_BASE_URL
+              value: "http://litellm.ai-gateway.svc.cluster.local:4000/v1"
+            - name: AUDIO_TTS_OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-secrets
+                  key: LITELLM_MASTER_KEY
+            - name: SCARF_NO_ANALYTICS
+              value: "True"
+            - name: DO_NOT_TRACK
+              value: "True"
+            - name: ANONYMIZED_TELEMETRY
+              value: "False"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 2Gi
+          volumeMounts:
+            - name: data
+              mountPath: /app/backend/data
+      volumes:
+        - name: data
+          hostPath:
+            path: /mnt/models/openwebui
+            type: DirectoryOrCreate
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: open-webui
+  namespace: ai-gateway
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: 'off'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '600'
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - chat.lan
+      secretName: llm-tls
+  rules:
+    - host: chat.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: open-webui
+                port:
+                  number: 8080

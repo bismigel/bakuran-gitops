@@ -47,6 +47,17 @@ data:
           api_key: "none"
           mode: audio_transcription
           timeout: 300
+      - model_name: local-tts
+        litellm_params:
+          # Voice output, same door: Kokoro-82M ONNX fp16 on the 1660 Super through speaches, which speaks
+          # the OpenAI /v1/audio/speech API. The upstream model id matters: speaches only installed the fp16
+          # Kokoro artifact (`speaches-ai/Kokoro-82M-v1.0-ONNX-fp16`), and its alias `tts-1` 404s.
+          model: openai/speaches-ai/Kokoro-82M-v1.0-ONNX-fp16
+          api_base: http://speaches.inference.svc.cluster.local:8000/v1
+          api_key: "none"
+          timeout: 300
+        model_info:
+          mode: audio_speech
       # --- The pool behind local/auto's generic path (owner directive 2026-12-13: "use both with no preference,
       # local auto decides") ---------------------------------------------------------------------------------
       # TWO deployments under ONE group name is LiteLLM's pool: the router picks a member per request. The choice

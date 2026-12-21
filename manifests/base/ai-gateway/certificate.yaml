@@ -6,6 +6,7 @@ metadata:
 spec:
   dnsNames:
     - llm.lan
+    - chat.lan
     - llm.ai.svc
     - llm.ai.svc.cluster.local
     - malunggay-ai.internal

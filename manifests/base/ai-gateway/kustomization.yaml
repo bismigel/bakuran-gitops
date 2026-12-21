@@ -10,3 +10,4 @@ resources:
   - litellm-postgres.yaml
   - secrets.yaml
   - certificate.yaml
+  - open-webui.yaml
