@@ -25,7 +25,7 @@ data:
       batch:
         timeout: 10s
     exporters:
-      logging:
+      debug:
         verbosity: detailed
       prometheus:
         endpoint: "0.0.0.0:8889"
@@ -43,15 +43,15 @@ data:
           receivers: [otlp]
           processors: [batch]
           # Hermes' auto-instrumented spans stop being a log line here and start being data.
-          exporters: [logging, otlphttp/vtraces]
+          exporters: [debug, otlphttp/vtraces]
         metrics:
           receivers: [otlp]
           processors: [batch]
-          exporters: [logging, prometheus]
+          exporters: [debug, prometheus]
         logs:
           receivers: [otlp]
           processors: [batch]
-          exporters: [logging]
+          exporters: [debug]
 ---
 apiVersion: apps/v1
 kind: Deployment

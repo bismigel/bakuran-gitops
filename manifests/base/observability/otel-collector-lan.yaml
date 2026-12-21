@@ -55,7 +55,7 @@ data:
             - 'resource.attributes["service.name"] != "orchestra-worker" and resource.attributes["service.name"] != "orchestra-forwarder-proof"'
     exporters:
       # Kept so a missing backend is visible in this pod's log instead of silently dropped.
-      logging:
+      debug:
         verbosity: basic
       otlphttp/vtraces:
         traces_endpoint: http://victoria-traces.observability.svc:10428/insert/opentelemetry/v1/traces
@@ -79,11 +79,11 @@ data:
         traces:
           receivers: [otlp/lan]
           processors: [batch]
-          exporters: [logging, otlphttp/vtraces]
+          exporters: [debug, otlphttp/vtraces]
         traces/langfuse:
           receivers: [otlp/lan]
           processors: [batch, filter/not_orchestra]
-          exporters: [logging, otlphttp/langfuse]
+          exporters: [debug, otlphttp/langfuse]
 ---
 apiVersion: apps/v1
 kind: Deployment
