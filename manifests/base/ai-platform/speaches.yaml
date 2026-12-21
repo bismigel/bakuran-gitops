@@ -77,13 +77,16 @@ spec:
               value: /models/speaches-cache
             - name: XDG_CACHE_HOME
               value: /models/speaches-cache
+          # 6Gi OOMKilled the pod on the first STT+TTS round-trip (exit 137): keeping Kokoro resident
+          # while whisper-large-v3 loads its CUDA context needs >6Gi. The host has 30 GiB RAM; the
+          # 1660 Super 6 GiB is separate. Request stays 1Gi so scheduling is unchanged.
           resources:
             requests:
               cpu: 500m
               memory: 1Gi
             limits:
               cpu: "2"
-              memory: 6Gi
+              memory: 10Gi
           startupProbe:
             httpGet:
               path: /health
