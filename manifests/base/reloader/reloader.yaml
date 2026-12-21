@@ -101,7 +101,7 @@ spec:
       containers:
         - name: reloader
           # Tag for humans, digest for the cluster: a tag can be repointed at different code (check-image-digests).
-          image: ghcr.io/stakater/reloader:v1.2.1@sha256:e989909133e9fa2b0e69d814b7d1f313696b626a54e3e9b53626f3d968cf15c8
+          image: ghcr.io/stakater/reloader:v1.4.25@sha256:db8b1818f5da373ab85c05b30220fcae80a9ac0532052e6d68a6a5999111f18f
           args:
             # Scope: one namespace. v1.2.1 has no --namespaces-to-watch; --namespace-selector takes key:value label
             # pairs, and every namespace carries its own name as this label, so this is "only easyshortlist".

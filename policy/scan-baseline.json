@@ -1,17 +1,7 @@
 {
   "_comment": "CRITICAL findings that predate the scan having a working trigger (2026-11-15). Each image lists the CVEs known at baseline time. A finding NOT in this list fails the build; an entry here for an image no longer deployed fails too, so the baseline cannot rot. Burn it down by bumping images and removing entries.",
-  "generated": "2026-11-29",
+  "generated": "2026-12-21",
   "images": {
-    "docker.io/vaultwarden/server:1.37.5": [
-      "CVE-2026-44172",
-      "CVE-2026-49261"
-    ],
-    "ghcr.io/advplyr/audiobookshelf:2.38.0": [
-      "CVE-2025-7783",
-      "CVE-2026-59873",
-      "CVE-2026-69240",
-      "CVE-2026-90711"
-    ],
     "ghcr.io/flaresolverr/flaresolverr:v3.5.2": [
       "CVE-2023-45853",
       "CVE-2025-7458",
@@ -35,15 +25,6 @@
       "CVE-2026-91729",
       "GHSA-6q48-6c7w-9gw2"
     ],
-    "ghcr.io/immich-app/immich-machine-learning:v3.4.2": [
-      "CVE-2026-63374",
-      "GHSA-6q48-6c7w-9gw2"
-    ],
-    "ghcr.io/immich-app/immich-server:v3.4.2": [
-      "CVE-2026-42216",
-      "CVE-2026-42217",
-      "CVE-2026-6653"
-    ],
     "ghcr.io/pab1it0/prometheus-mcp-server": [
       "CVE-2023-45853",
       "CVE-2025-7458",
@@ -56,22 +37,11 @@
       "CVE-2026-96760",
       "GHSA-6q48-6c7w-9gw2"
     ],
-    "grafana/grafana:13.3.2": [
-      "CVE-2024-24790",
-      "CVE-2024-8986",
-      "CVE-2025-68121",
-      "CVE-2026-33186",
-      "GHSA-r277-6w6q-xmqw"
-    ],
     "jellyfin/jellyfin:12.4": [
       "CVE-2026-6653"
     ],
     "linuxserver/bazarr:version-v1.6.2": [
       "GHSA-6q48-6c7w-9gw2"
-    ],
-    "linuxserver/kavita:version-v0.9.1.4": [
-      "CVE-2026-70188",
-      "CVE-2026-88092"
     ],
     "linuxserver/sabnzbd:version-5.1.3": [
       "CVE-2026-102268",
@@ -81,24 +51,6 @@
       "CVE-2025-58050",
       "CVE-2026-111497",
       "CVE-2026-31789"
-    ],
-    "otel/opentelemetry-collector-contrib:0.110.0": [
-      "CVE-2025-68121",
-      "CVE-2026-33186",
-      "CVE-2026-33815",
-      "CVE-2026-33816",
-      "CVE-2026-77405",
-      "CVE-2026-77408",
-      "CVE-2026-77411"
-    ],
-    "otel/opentelemetry-collector-contrib:0.140.0": [
-      "CVE-2025-68121",
-      "CVE-2026-33186",
-      "CVE-2026-33815",
-      "CVE-2026-33816",
-      "CVE-2026-77405",
-      "CVE-2026-77408",
-      "CVE-2026-77411"
     ],
     "postgres:19-alpine": [
       "CVE-2025-68121"

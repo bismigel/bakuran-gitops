@@ -113,7 +113,7 @@ spec:
       nodeSelector: { kubernetes.io/hostname: sitaw-amd }
       containers:
         - name: clickhouse
-          image: clickhouse/clickhouse-server:26.4-alpine@sha256:2964fa4690a6fdfd942e7d9e84aaabb82a85cc3d848e191a2bd8b94e1ff641a8
+          image: clickhouse/clickhouse-server:26.12-alpine@sha256:583fb1b23285eb7b2be76836b41b54155244540e53b1e40bd61d96c9845b894a
           ports:
             - { containerPort: 8123, name: http }
             - { containerPort: 9000, name: native }
