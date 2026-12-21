@@ -10,10 +10,11 @@
 #   DEEPSEEK_API_KEY, GAMING_API_KEY, LITELLM_MASTER_KEY, ROUTER_LOCAL_API_KEY
 #
 # 2026-12-18 (owner: "remove all other model except for qwen4"): every other lane in `inference` was deleted and its
-# alias removed here. The catalog is now: the A4500's `llm-qwen4` lane (qwen4-35b-a3b UD-IQ3_XXS), the gaming PC's
-# Radiance lane on static 192.168.10.86 (qwen4 IQ4R v4), the CPU services (infinity, speaches, vllm-sr), DeepSeek for
-# the metered opt-in fallback, and the Step 4C capability aliases (`local/auto`, `local/chat-quality`, `local/vision`,
-# `local/workers`, `local/screening`, `local/chat-fast`, `local/embed`, `local/rerank`).
+# alias removed here. 2026-12-21 (owner: "cleanup unused models and profiles; I only need local auto, local a4500,
+# local xtx"): the legacy `bakuran-*`, `local/chat-quality`, `local/vision`, `local/workers`, `local/screening`,
+# `local/chat-fast` and `deepseek-*` aliases were removed. The catalog is now the three host aliases
+# (`local-auto`/`local/auto`, `local-a4500`, `local-xtx`), the internal pool group behind the router
+# (`local-pool`), the CPU services (`local-stt`, `local/embed`, `local/rerank`) and the router's fallback.
 #
 # 2026-12-19: the .86:8000 lane is switchable by hand between qwen4-35b-a3b-iq4r-v4 (Radiance) and muse15
 # (Muse-Glimmer-1.5-30B, llama.cpp). Every alias that targets .86 carries BOTH thinking controls:
@@ -36,74 +37,6 @@ metadata:
 data:
   config.yaml: |
     model_list:
-      # Cloud fallback models (opt-in only).
-      - model_name: deepseek-flash
-        litellm_params:
-          model: deepseek/deepseek-chat
-          api_key: os.environ/DEEPSEEK_API_KEY
-      - model_name: deepseek-chat
-        litellm_params:
-          model: deepseek/deepseek-chat
-          api_key: os.environ/DEEPSEEK_API_KEY
-      # Local GGUF lanes served by llama.cpp (llama.cpp deployments in ns inference).
-      # Only llm-qwen4 remains (2026-12-18: the other lanes were removed).
-      - model_name: bakuran-gemma4-26b
-        litellm_params:
-          # Interim (owner decision 2026-12-10): the A4500's gemma lane is scaled to 0 so the whole
-          # card is free for the asset pipeline. This name keeps answering from the gaming PC's
-          # qwen4 until an eval picks the replacement - honest about itself, not a silent quality
-          # swap: gemma scored 95 on a CV and this reader is unmeasured on the 18-case set.
-          # With the card freed this is the ONLY local screening backend, so .86 sleeping is a
-          # lane outage (lane-closed 503), not a failover.
-          model: openai/qwen4-35b-a3b-iq4r-v4
-          api_base: http://192.168.10.86:8000/v1
-          api_key: os.environ/GAMING_API_KEY
-          # Thinking OFF at the gateway, measured 2026-12-11. The owner asked for "low": this backend does not
-          # implement reasoning_effort - measured on a reasoning-heavy prompt, reasoning_effort=low produced
-          # 1 282 chars of reasoning against 1 396 baseline (8%, i.e. ignored), while chat_template_kwargs
-          # enable_thinking=false produced 0 chars and a complete answer. thinking_budget is honoured only
-          # approximately (200 -> 379 chars, 256 -> 528, 512 -> 1 197). Worse, with thinking on and a caller
-          # budget of 600 tokens the model spent ALL of it reasoning and returned an EMPTY answer, so a modest
-          # max_tokens silently becomes no answer. Off is the only lever that is both deterministic and fast;
-          # it is also what the screening reader was measured with.
-          extra_body:
-            reasoning_effort: low
-            chat_template_kwargs:
-              enable_thinking: false
-          timeout: 120
-      # Qwen4-35B-A3B (arch qwen4exp), needs llama.cpp b12973 or newer. 3B active of 35B, measured 93.5 tok/s
-      # decode on the A4500 at 32768 ctx, 19.1 GB VRAM. Needs the lane image at b12973: b12949 refuses the arch.
-      - model_name: bakuran-qwen4-35b-a3b
-        litellm_params:
-          model: openai/qwen4-35b-a3b
-          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
-          api_key: "none"
-      # RX 7900 XTX on the gaming host (.151/:20.51, port 8001): Qwen4-35B-A3B UD-IQ4_XS, 131072 ctx, 1 slot.
-      # Measured 2026-12-06: 166 tok/s decode, 3129 tok/s prefill, 7.9 s for a 3930-in/1100-out call.
-      # A separate alias from bakuran-qwen4-35b-a3b (A4500, Q3_K_XL) because a different quant is a different
-      # reader, and because this host is DHCP-addressed: repointing one alias must not silently move production.
-      - model_name: bakuran-qwen4-xtx
-        litellm_params:
-          model: openai/qwen4-35b-a3b-iq4r-v4
-          api_base: http://192.168.10.86:8000/v1
-          api_key: os.environ/GAMING_API_KEY
-          # Thinking OFF at the gateway, measured 2026-12-11. The owner asked for "low": this backend does not
-          # implement reasoning_effort - measured on a reasoning-heavy prompt, reasoning_effort=low produced
-          # 1 282 chars of reasoning against 1 396 baseline (8%, i.e. ignored), while chat_template_kwargs
-          # enable_thinking=false produced 0 chars and a complete answer. thinking_budget is honoured only
-          # approximately (200 -> 379 chars, 256 -> 528, 512 -> 1 197). Worse, with thinking on and a caller
-          # budget of 600 tokens the model spent ALL of it reasoning and returned an EMPTY answer, so a modest
-          # max_tokens silently becomes no answer. Off is the only lever that is both deterministic and fast;
-          # it is also what the screening reader was measured with.
-          extra_body:
-            reasoning_effort: low
-            chat_template_kwargs:
-              enable_thinking: false
-          # 60s, not 300s. Measured 2026-12-09: when .86 is up but not serving (mid-boot) the TCP connect
-          # hangs until the kernel gives up at ~127s, and every caller through this lane waits that out
-          # before any failover can fire. 60s still clears the worst legitimate case on this lane - 65 536
-          # tokens of cold prefill at ~2 970 tok/s is ~20s - with room for the answer on top.
-          timeout: 60
       - model_name: local-stt
         litellm_params:
           # Voice input through the same door as everything else: speaches on the 1660 Super (whisper-large-v3,
@@ -182,8 +115,7 @@ data:
       # --- Host-scoped aliases (2026-12-12, owner directive) -------------------------------------------------
       # The client surface names a HOST, never a backend: "the model has to be set and forget, we change on the
       # gateway/routing". A lane or reader change retargets one of these lines and no client changes at all.
-      # Additive on purpose: `local/*` and `bakuran-*` keep answering until every caller has moved, because
-      # easyshortlist pins `local/screening` in its deploy.
+      # Keep both spellings of local-auto: kagent/pi call `local/auto`, EasyShortlist calls `local-auto`.
       #
       # Context, measured 2026-12-13 (the numbers a client should declare):
       #   local-xtx     126 976 per request - /props: total_slots 4, n_ctx 126976, qwen4-35b-a3b-iq4r-v4-new.rad
@@ -238,109 +170,16 @@ data:
           extra_body:
             chat_template_kwargs:
               enable_thinking: false
-      # --- Step 4C capability catalog (`local/*`, gated by check-routing-eval --live: 84/84, 0.00% misroute, p95 38.0ms) ---
-      # Dynamic semantic router (`envoy-ai-router` + `vllm-semantic-router`): uses a dedicated least-privilege
-      # local-only virtual key (`ROUTER_LOCAL_API_KEY`, allowlisted strictly to `bakuran-qwen4-xtx` and
-      # `bakuran-gemma4-26b`, zero cloud models) so LiteLLM enforces defense-in-depth local-only isolation.
-      # Loop-free invariant: every `vllm-sr-config.yaml` `provider_model_id` MUST target `bakuran-*` (never `local/*`).
-      # Host dependency: `local/chat-quality`, `local/vision`, and `local/auto`'s default route resolve to
-      # `bakuran-qwen4-xtx` on the gaming PC (192.168.10.86); when `.86` sleeps, those fail fast while `.85` lanes stay up.
+      # --- Step 4C capability catalog ------------------------------------------------------------------
+      # Dynamic semantic router (`envoy-ai-router` + `vllm-semantic-router`): a dedicated least-privilege
+      # local-only virtual key (`ROUTER_LOCAL_API_KEY`) enforces defense-in-depth local-only isolation.
+      # The router dispatches to `local-pool`, `local-xtx`, `local-a4500` and `local-stt` (see vllm-sr-config).
       - model_name: local/auto
         litellm_params:
           model: openai/local/auto
           api_base: http://envoy-ai-router.inference.svc.cluster.local:8899/v1
           api_key: os.environ/ROUTER_LOCAL_API_KEY
           timeout: 300
-      - model_name: local/chat-quality
-        litellm_params:
-          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
-          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
-          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
-          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
-          temperature: 0.7
-          top_p: 0.8
-          model: openai/qwen4-35b-a3b-iq4r-v4
-          api_base: http://192.168.10.86:8000/v1
-          api_key: os.environ/GAMING_API_KEY
-          # Thinking OFF at the gateway, measured 2026-12-11. The owner asked for "low": this backend does not
-          # implement reasoning_effort - measured on a reasoning-heavy prompt, reasoning_effort=low produced
-          # 1 282 chars of reasoning against 1 396 baseline (8%, i.e. ignored), while chat_template_kwargs
-          # enable_thinking=false produced 0 chars and a complete answer. thinking_budget is honoured only
-          # approximately (200 -> 379 chars, 256 -> 528, 512 -> 1 197). Worse, with thinking on and a caller
-          # budget of 600 tokens the model spent ALL of it reasoning and returned an EMPTY answer, so a modest
-          # max_tokens silently becomes no answer. Off is the only lever that is both deterministic and fast;
-          # it is also what the screening reader was measured with.
-          extra_body:
-            reasoning_effort: low
-            chat_template_kwargs:
-              enable_thinking: false
-          timeout: 300
-      - model_name: local/vision
-        litellm_params:
-          model: openai/qwen4-35b-a3b-iq4r-v4
-          api_base: http://192.168.10.86:8000/v1
-          api_key: os.environ/GAMING_API_KEY
-          # Thinking OFF at the gateway, measured 2026-12-11. The owner asked for "low": this backend does not
-          # implement reasoning_effort - measured on a reasoning-heavy prompt, reasoning_effort=low produced
-          # 1 282 chars of reasoning against 1 396 baseline (8%, i.e. ignored), while chat_template_kwargs
-          # enable_thinking=false produced 0 chars and a complete answer. thinking_budget is honoured only
-          # approximately (200 -> 379 chars, 256 -> 528, 512 -> 1 197). Worse, with thinking on and a caller
-          # budget of 600 tokens the model spent ALL of it reasoning and returned an EMPTY answer, so a modest
-          # max_tokens silently becomes no answer. Off is the only lever that is both deterministic and fast;
-          # it is also what the screening reader was measured with.
-          extra_body:
-            reasoning_effort: low
-            chat_template_kwargs:
-              enable_thinking: false
-          timeout: 300
-      - model_name: local/workers
-        litellm_params:
-          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
-          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
-          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
-          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
-          temperature: 0.7
-          top_p: 0.8
-          # Repointed 2026-12-18: the gemma lane is deleted; the worker path is qwen4 on the A4500.
-          model: openai/qwen4-35b-a3b
-          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
-          api_key: "none"
-          timeout: 300
-      # Deterministic screening alias pinned to the eval-verified A4500 reader (never routed through local/auto).
-      - model_name: local/screening
-        litellm_params:
-          # temperature 0, explicitly. This group is the one consumer of the Qwen card that is scored rather than
-          # conversed with, and its scores in docs/reference/llm-lane-screening* were taken at temperature 0 - but
-          # nothing in this file set it, so the group inherited the `.86` lane's server default of 1.0. The comment
-          # below says "pinning it here keeps production identical to the scored runs"; until now it pinned the
-          # thinking flag and not the temperature, so production was hotter than the runs it claims to match.
-          temperature: 0
-          # Interim (owner decision 2026-12-10): the A4500's gemma lane is scaled to 0 so the whole
-          # card is free for the asset pipeline. This name keeps answering from the gaming PC's
-          # qwen4 until an eval picks the replacement - honest about itself, not a silent quality
-          # swap: gemma scored 95 on a CV and this reader is unmeasured on the 18-case set.
-          # With the card freed this is the ONLY local screening backend, so .86 sleeping is a
-          # lane outage (lane-closed 503), not a failover.
-          model: openai/qwen4-35b-a3b-iq4r-v4
-          api_base: http://192.168.10.86:8000/v1
-          api_key: os.environ/GAMING_API_KEY
-          timeout: 300
-          # Thinking OFF, same measurement as the aliases above: this is the reader the 18-case eval was
-          # scored with (thinking off, temperature 0), so pinning it here keeps production identical to the
-          # thing that was measured, instead of leaving a server default to decide.
-          extra_body:
-            reasoning_effort: low
-            chat_template_kwargs:
-              enable_thinking: false
-      # Fast-lane alias: repointed 2026-12-18 to the A4500 qwen4 lane (the gemma lane is deleted).
-      - model_name: local/chat-fast
-        litellm_params:
-          temperature: 0.7
-          top_p: 0.8
-          model: openai/qwen4-35b-a3b
-          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
-          api_key: "none"
-          timeout: 120
       # CPU retrieval services on malunggay-ai (`infinity`, moves to GTX 1660 Super in Step 5).
       # Infinity serves `/embeddings` and `/rerank` with no `/v1` prefix; LiteLLM's native `infinity/`
       # rerank provider resolves to `<api_base>/rerank` (whereas `cohere/` appends `/v1/rerank` -> 404).
@@ -372,17 +211,8 @@ data:
       # Before the pool there was nothing to retry onto inside a group, so 0 was right.
       num_retries: 1
       routing_strategy: least-busy
-      # LOCAL FAILOVER (2026-12-09). Until now exactly one fallback existed and it was cloud-bound, so when the
-      # gaming PC (192.168.10.86) went away every `.86`-hosted group failed the request outright:
-      #   "model group 'bakuran-qwen4-xtx' failed ... and no fallback model"
-      # and EasyShortlist refused local-only screenings for 40 minutes while the in-cluster gemma lane sat idle
-      # and healthy (measured during the outage: bakuran-gemma4-26b answered 200 in 0.26s).
-      # The config already SAID this would happen ("when .86 sleeps, those fail fast while .85 lanes stay up") - the
-      # dependency was documented and not wired. These entries wire it, for availability only. Quality is the trade
-      # the owner accepted on 2026-12-09: a gemma-4-26b answer to a qwen4-35b question is a different reader, so a
-      # caller that must have qwen4 should pass a model that is live rather than rely on the fallback.
-      # NOT wired: local/vision. The only reachable alternative is the same gemma-4-26b text lane, and a text
-      # answer to an image request is a wrong answer that looks right - failing is the honest outcome there.
+      # Keep the pool alive when .86 is unreachable (2026-12-21): a failed streaming request did not retry onto
+      # the healthy .85 member, so the group falls back to local-a4500 (A4500 qwen4).
       fallbacks:
         # 2026-12-21: while `.86` is unreachable (connection refused on :8000), a streaming request
         # to `local-pool` failed with `Connection error` and LiteLLM did NOT retry onto the group's
@@ -391,16 +221,3 @@ data:
         # the whole group to `local-a4500` (the A4500 qwen4 lane, same capability) so a dead `.86`
         # member never takes `local/auto` down. No entry needed in the healthy case.
         - local-pool: [local-a4500]
-        # The pool's preference is expressed here, not as a second member: a healthy `.85` takes every
-        # `local-pool` request, and a `.85` that is down falls through to the gaming PC's 4 slots instead of
-        # failing the caller. `local-xtx` is the existing host-scoped alias below - one definition, not a copy.
-        # REMOVED 2026-12-15: `local-pool -> local-xtx` was the failover for a one-member pool. With the gaming PC
-        # back as a member, that entry would retry into a host the group already contains - a fallback that cannot
-        # reach anywhere new. The members cover each other.
-        - local/chat-quality: [local/workers]
-        # REMOVED 2026-12-10, owner decision (the A4500 was freed for the asset pipeline): the entries
-        # `bakuran-qwen4-xtx -> bakuran-gemma4-26b` and `local/screening -> bakuran-qwen4-xtx`. Both
-        # screening names now target the gaming PC's qwen4 directly, and a failover that points at a lane
-        # with no pods is not a failover: it costs 120 s of dropped SYNs before failing (measured 136 s for
-        # a 16-token reply). The `bakuran-gemma4-26b` entry is likewise gone - the name itself now resolves
-        # to qwen4, so a self-fallback would only mask .86 being down.
