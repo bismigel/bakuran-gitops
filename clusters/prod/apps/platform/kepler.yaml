@@ -10,24 +10,28 @@ metadata:
 spec:
   project: prod
   source:
-    repoURL: https://sustainable-computing-io.github.io/kepler-helm-chart
+    repoURL: quay.io/sustainable_computing_io/charts
     chart: kepler
-    targetRevision: 0.6.2
+    targetRevision: 0.14.3
     helm:
       values: |
-        # NixOS has no /usr/src (the chart mounts it with type: Directory).
-        canMount:
-          usrSrc: false
-        # The default chart toleration uses Equal + empty value, which doesn't
-        # match the MacBook's control-plane taint (value "true"). Exists tolerates it.
-        tolerations:
-          - key: node-role.kubernetes.io/control-plane
-            operator: Exists
-            effect: NoSchedule
-        extraEnvVars:
-          ENABLE_GPU: "false"            # no CUDA GPU here (QSV iGPU only)
-          EXPOSE_HW_COUNTER_METRICS: "true"
-          ENABLE_EBPF_CGROUPID: "false"  # avoid eBPF/BTF dependency
+        # Chart 0.14.3 configures Kepler through /etc/kepler/config.yaml and dropped
+        # canMount.usrSrc/extraEnvVars. NixOS hosts have RAPL; hwmon is the fallback meter.
+        config:
+          log:
+            level: info
+          cpu:
+            preferredMeters:
+              - rapl
+              - hwmon
+          experimental:
+            gpu:
+              enabled: false
+        daemonset:
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
   destination:
     server: https://kubernetes.default.svc
     namespace: kepler
