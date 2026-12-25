@@ -1,0 +1,341 @@
+# vramsched owns the A4500 (GPU 0) k8s_pod lifecycle and the local-a4500 mode alias.
+# Staged cutover 2026-12-25: Qwen4 only first; Glimmer is added to models/modes once the
+# Basalt container image, args and API compatibility are confirmed.
+#
+# Managed by ArgoCD app `ai-platform` (prod cluster -> https://192.168.10.85:6443).
+# The `vramsched-auth` Secret (inference, key VRAMSCHED_ADMIN_TOKEN) is provisioned
+# outside Git and is referenced by envFrom; no secret value lives here.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vramsched
+  namespace: inference
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vramsched-pods
+  namespace: inference
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vramsched-pods
+  namespace: inference
+subjects:
+  - kind: ServiceAccount
+    name: vramsched
+    namespace: inference
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: vramsched-pods
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vramsched-config
+  namespace: inference
+data:
+  config.yaml: |
+    server:
+      listen_addr: ":8080"
+      read_header_timeout: 10s
+      shutdown_timeout: 20s
+      max_json_body_mb: 32
+      max_multipart_body_mb: 256
+      auth:
+        admin_token_env: VRAMSCHED_ADMIN_TOKEN
+    observability:
+      service_name: vramsched
+      metrics_path: /metrics
+    telemetry:
+      # The scheduler pod has no host nvidia-smi; GPU 0 exclusivity is enforced by
+      # the k8s_pod nvidia.com/gpu: 1 resource request and the mode gate.
+      gpu: none
+      meminfo_path: /proc/meminfo
+      require_telemetry: false
+    scheduler:
+      sweep_interval: 30s
+      safety_margin_mb: 512
+      ram_buffer_mb: 1024
+      mode_state_file: /var/lib/vramsched/modes.json
+    cluster:
+      enabled: false
+      central_only: false
+    models:
+      - name: qwen4-35b-a3b
+        engine: k8s_pod
+        gpu: "0"
+        vram_mb: 18700
+        host_ram_mb: 13312
+        idle_ttl: 30m
+        startup_timeout: 5m
+        shutdown_timeout: 20s
+        health_path: /health
+        default_params:
+          temperature: 0.7
+          top_p: 0.8
+          chat_template_kwargs:
+            enable_thinking: false
+        warmup:
+          path: /completion
+          method: POST
+          timeout: 2m
+          body: '{"prompt":"warm up","n_predict":16,"temperature":0}'
+        k8s_pod:
+          namespace: inference
+          pod_name_prefix: vramsched-qwen4
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085
+          runtime_class: nvidia
+          container_port: 8000
+          adopt_running: true
+          command: ["/app/llama-server"]
+          args:
+            - "-m"
+            - "/models/gguf-qwen4-35b-a3b-iq3xxs/UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf"
+            - "-c"
+            - "253952"      # 2 slots x 126 976
+            - "-ngl"
+            - "99"
+            - "-np"
+            - "2"
+            - "-t"
+            - "8"
+            - "-fa"
+            - "on"
+            - "--temp"
+            - "0.7"
+            - "--top-p"
+            - "0.8"
+            - "--min-p"
+            - "0"
+            - "-ctk"
+            - "q4_0"
+            - "-ctv"
+            - "q4_0"
+            - "-b"
+            - "2048"
+            - "-ub"
+            - "512"
+            - "-ot"
+            - "per_layer_token_embd=CPU"
+            - "--jinja"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "8000"
+            - "-a"
+            - "qwen4-35b-a3b"
+          env:
+            NVIDIA_VISIBLE_DEVICES: "0"
+            NVIDIA_DRIVER_CAPABILITIES: "compute,utility"
+          resources:
+            requests:
+              cpu: "2"
+              memory: 13Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "2"
+              memory: 18Gi
+              nvidia.com/gpu: "1"
+          volume_mounts:
+            - name: models
+              pvc_name: models
+              mount_path: /models
+              read_only: true
+    modes:
+      a4500:
+        alias: local-a4500
+        default: qwen
+        keep_warm: true
+        auto_wake: true
+        options:
+          qwen: qwen4-35b-a3b
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vramsched
+  namespace: inference
+  labels:
+    app: vramsched
+    app.kubernetes.io/name: vramsched
+    app.kubernetes.io/component: scheduler
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vramsched
+  template:
+    metadata:
+      labels:
+        app: vramsched
+        app.kubernetes.io/name: vramsched
+        app.kubernetes.io/component: scheduler
+    spec:
+      serviceAccountName: vramsched
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+      containers:
+        - name: scheduler
+          image: ghcr.io/bismigel/vramsched@sha256:c79bcaaa69178fcb47257b38868e7e092d80b90e84ffa7f148fdf4d71f3605ab
+          imagePullPolicy: IfNotPresent
+          args: ["serve", "--config", "/etc/vramsched/config.yaml"]
+          envFrom:
+            - secretRef:
+                name: vramsched-auth
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vramsched
+              readOnly: true
+            - name: state
+              mountPath: /var/lib/vramsched
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: vramsched-config
+        - name: state
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vramsched
+  namespace: inference
+  labels:
+    app: vramsched
+spec:
+  # NodePort is for host-local pi access until vramsched.lan DNS exists; it is not
+  # reachable from the LAN because the .85 nixos firewall does not allow 30882.
+  type: NodePort
+  selector:
+    app: vramsched
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: 30882
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-vramsched
+  namespace: inference
+spec:
+  podSelector:
+    matchLabels:
+      app: vramsched
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ai-gateway
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - ipBlock:
+            cidr: 192.168.10.85/32
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-vramsched-to-managed-pods
+  namespace: inference
+spec:
+  podSelector:
+    matchLabels:
+      vramsched.bismigel.dev/managed: "true"
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: vramsched
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vramsched-tls
+  namespace: inference
+spec:
+  secretName: vramsched-tls
+  dnsNames:
+    - vramsched.lan
+  ipAddresses:
+    - 192.168.10.85
+  duration: 8760h
+  renewBefore: 720h
+  issuerRef:
+    kind: ClusterIssuer
+    name: malunggay-ca
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vramsched
+  namespace: inference
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "420"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "420"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [vramsched.lan]
+      secretName: vramsched-tls
+  rules:
+    - host: vramsched.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vramsched
+                port:
+                  number: 8080
