@@ -1,6 +1,7 @@
 # vramsched owns the A4500 (GPU 0) k8s_pod lifecycle and the local-a4500 mode alias.
-# Staged cutover 2026-12-25: Qwen4 only first; Glimmer is added to models/modes once the
-# Basalt container image, args and API compatibility are confirmed.
+# Modes: qwen4-35b-a3b (default, keep_warm) and Muse-Glimmer-1.5-30B on the same A4500.
+# Glimmer image is tag-pinned with image_pull_policy: IfNotPresent while the GHCR repo is
+# private (k3s containerd already has the tag locally); pin the GHCR digest once public.
 #
 # Managed by ArgoCD app `ai-platform` (prod cluster -> https://192.168.10.85:6443).
 # The `vramsched-auth` Secret (inference, key VRAMSCHED_ADMIN_TOKEN) is provisioned
@@ -148,6 +149,75 @@ data:
               pvc_name: models
               mount_path: /models
               read_only: true
+      - name: Muse-Glimmer-1.5-30B
+        engine: k8s_pod
+        gpu: "0"
+        vram_mb: 18500
+        host_ram_mb: 8192
+        idle_ttl: 30m
+        startup_timeout: 5m
+        shutdown_timeout: 20s
+        health_path: /health
+        default_params:
+          temperature: 1.0
+          top_p: 0.95
+          reasoning_effort: low
+        k8s_pod:
+          namespace: inference
+          pod_name_prefix: vramsched-glimmer
+          image: ghcr.io/bismigel/basalt-ampere:glimmer-20261225
+          image_pull_policy: IfNotPresent
+          runtime_class: nvidia
+          container_port: 8000
+          adopt_running: true
+          command: ["/opt/basalt/bin/basalt"]
+          args:
+            - "serve"
+            - "/models/basalt/Muse-Glimmer-1.5-30B-INT4-Q4_K-native.basalt"
+            - "--alias"
+            - "Muse-Glimmer-1.5-30B"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "8000"
+            - "--gpu"
+            - "0"
+            - "--kv"
+            - "int8"
+            - "--max-context"
+            - "131072"
+            - "--max-running"
+            - "2"
+            - "--spec"
+            - "16"
+            - "--vram-reserve-mib"
+            - "300"
+            - "--health-loading"
+            - "503"
+          env:
+            NVIDIA_VISIBLE_DEVICES: "0"
+            NVIDIA_DRIVER_CAPABILITIES: "compute,utility"
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "2"
+              memory: 16Gi
+              nvidia.com/gpu: "1"
+          volume_mounts:
+            - name: models
+              pvc_name: models
+              mount_path: /models
+              read_only: true
+            - name: data
+              empty_dir: true
+              mount_path: /data
+            - name: tmp
+              empty_dir: true
+              mount_path: /tmp
+
     modes:
       a4500:
         alias: local-a4500
@@ -156,6 +226,7 @@ data:
         auto_wake: true
         options:
           qwen: qwen4-35b-a3b
+          glimmer: Muse-Glimmer-1.5-30B
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -187,7 +258,7 @@ spec:
         runAsGroup: 65532
       containers:
         - name: scheduler
-          image: ghcr.io/bismigel/vramsched@sha256:c79bcaaa69178fcb47257b38868e7e092d80b90e84ffa7f148fdf4d71f3605ab
+          image: ghcr.io/bismigel/vramsched@sha256:090bacdc686b0ed3583e5522a6434ba9b125121f73b0cdcec50f0caab48b57d0
           imagePullPolicy: IfNotPresent
           args: ["serve", "--config", "/etc/vramsched/config.yaml"]
           envFrom:
