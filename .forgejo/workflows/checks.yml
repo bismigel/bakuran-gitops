@@ -75,7 +75,9 @@ jobs:
       - name: Image digests are pinned
         run: |
           D="/tmp/checks-${GITHUB_RUN_ID:-0}-${GITHUB_JOB:-job}"
-          "$D/bin/check-image-digests" --root "$GITHUB_WORKSPACE"
+          # Use the job cwd (repo root): with an absolute root the check prints absolute
+          # paths, which cannot match repo-relative .github/image-digest-allowlist entries.
+          "$D/bin/check-image-digests" --root .
 
       # The extraction directory is per-run, but the runner's /tmp outlives the run: without this every PR leaves a
       # checks image on the node's disk, which is the same leak the emptyDir sizeLimits in
