@@ -1,10 +1,10 @@
 # The LiteLLM gateway's model catalog, declared.
 #
-# `ai-gateway` lives on the malunggay-ai cluster, which has **no ArgoCD** - every object there is applied by hand. Until
-# 2026-12-08 this ConfigMap existed only in the cluster, so a change to an alias (an address, a model id, a key reference)
-# showed up nowhere but in someone's shell history. This file is the declared copy: it is not wired to an Application, and
-# the apply path is `kubectl --kubeconfig ~/.kube/malunggay-ai.yaml apply -f manifests/base/ai-gateway/litellm-config.yaml`
-# followed by `rollout restart deploy/litellm` (LiteLLM reads the file only at start).
+# `ai-gateway` is managed by the prod cluster's ArgoCD app `ai-gateway` (source
+# https://github.com/bismigel/bakuran-gitops.git, path manifests/base/ai-gateway, targetRevision main),
+# targeting https://192.168.10.85:6443 with automated prune + selfHeal. There is no ArgoCD inside
+# malunggay-ai; live kubectl edits are reverted. Change this file through a PR; after the ConfigMap
+# syncs, LiteLLM must be restarted because it reads the config only at start.
 #
 # Secrets are **references only** (`os.environ/…`), resolved from the `litellm-secrets` Secret and the per-host keys:
 #   DEEPSEEK_API_KEY, GAMING_API_KEY, LITELLM_MASTER_KEY, ROUTER_LOCAL_API_KEY
@@ -91,20 +91,12 @@ data:
       # difference. Anyone who must pin one reader still has `local-a4500` and `local-xtx`.
       - model_name: local-pool
         litellm_params:
-          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
-          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
-          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
-          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
-          temperature: 0.7
-          top_p: 0.8
-          # Qwen4-35B-A3B, UD-IQ3_XXS, 2 slots at 126 976 per request (measured: /slots reports 2).
-          model: openai/qwen4-35b-a3b
-          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
+          # A4500 (.85) is owned by vramsched (mode alias local-a4500, default qwen).
+          # Sampling/thinking live in vramsched per-model default_params.
+          model: openai/local-a4500
+          api_base: http://vramsched.inference.svc.cluster.local:8080/v1
           api_key: "none"
-          timeout: 60
-          extra_body:
-            chat_template_kwargs:
-              enable_thinking: false
+          timeout: 300
       - model_name: local-pool
         litellm_params:
           # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
@@ -164,23 +156,12 @@ data:
             thinking_budget: 256
       - model_name: local-a4500
         litellm_params:
-          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
-          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
-          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
-          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
-          temperature: 0.7
-          top_p: 0.8
-          # Qwen4-35B-A3B (UD-IQ3_XXS) on llm-qwen4: 126 976 per request, one slot. Swapped from gemma on
-          # 2026-12-13 (owner: "it is supposed to be qwen that we benched and optimised"). Same MODEL as the XTX
-          # lane, different quant - which makes the pool homogeneous at the model level and the model policy
-          # meaningful again, because every pool member is now a name that policy recognises.
-          model: openai/qwen4-35b-a3b
-          api_base: http://llm-qwen4.inference.svc.cluster.local:8000/v1
+          # A4500 (.85) via vramsched: mode alias local-a4500 (default qwen; glimmer
+          # added once its image is ready). Sampling/thinking live in vramsched default_params.
+          model: openai/local-a4500
+          api_base: http://vramsched.inference.svc.cluster.local:8080/v1
           api_key: "none"
-          timeout: 60
-          extra_body:
-            chat_template_kwargs:
-              enable_thinking: false
+          timeout: 300
       # --- Step 4C capability catalog ------------------------------------------------------------------
       # Dynamic semantic router (`envoy-ai-router` + `vllm-semantic-router`): a dedicated least-privilege
       # local-only virtual key (`ROUTER_LOCAL_API_KEY`) enforces defense-in-depth local-only isolation.

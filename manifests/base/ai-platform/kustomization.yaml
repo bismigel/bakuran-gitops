@@ -1,15 +1,7 @@
 # Declarative AI platform services for standalone GPU host `malunggay-ai` (192.168.10.85).
 #
-# Delivery path (Option b — chosen 2026-12-07):
-#   This directory is NOT wired into the main 3-node cluster's `clusters/prod/root.yaml` because
-#   `malunggay-ai` is an isolated standalone k3s host (`~/.kube/malunggay-ai.yaml`). Desired state
-#   reaches `.85` explicitly via:
-#
-#     kubectl --kubeconfig ~/.kube/malunggay-ai.yaml apply -k manifests/base/ai-platform
-#
-#   as a post-`deploy-rs` step from `bakuran-infra` once `bench/shortlist-train` releases the card
-#   and `#106` (kubelet reservations) has landed.
-#
+# Delivery: ArgoCD app `ai-platform` in the prod cluster targets https://192.168.10.85:6443
+# with this path (GitHub main, automated prune + selfHeal). There is no ArgoCD inside malunggay-ai.
 # Step 4B (enabled): the 4 CPU services (`speaches`, `infinity`, `vllm-semantic-router`,
 # `envoy-ai-router`) run at `replicas: 1` on ClusterIP with zero GPU impact. `vllm-moe` stays
 # inert at `replicas: 0` until Step 3B pre-stages and benchmarks `openai/gpt-oss-20b` MXFP4.
@@ -28,7 +20,7 @@ resources:
   - speaches.yaml
   - infinity.yaml
   - semantic-router.yaml
-  - llm-qwen4.yaml
+  - vramsched.yaml
   - networkpolicy.yaml
   - lane-closed.yaml
   - models.yaml
