@@ -6,3 +6,4 @@
 #
 # Empty is the correct state. If you add a line here, the reason must explain why
 # the image cannot be pinned by digest — "it was easier" is not a reason.
+./manifests/base/ai-platform/vramsched.yaml:ghcr.io/bismigel/basalt-ampere:glimmer-20261225  # GHCR repo private until owner flips visibility; tag imported into k3s containerd; pin digest once public
