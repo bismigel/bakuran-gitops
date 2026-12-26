@@ -8,6 +8,9 @@ data:
     theme: auto
     server:
       address: 'tcp://0.0.0.0:9091'
+      # Pod uses readOnlyRootFilesystem: true and k8s HTTP probes (/api/health),
+      # so disable writing /app/.healthcheck.env on startup.
+      disable_healthcheck: true
     log:
       level: info
     totp:
