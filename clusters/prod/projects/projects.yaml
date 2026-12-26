@@ -133,6 +133,7 @@ spec:
     # replacement, and this is the last piece that lets the downloaders leave through .81 without running there.
     - {group: 'cilium.io', kind: 'CiliumEgressGatewayPolicy'}
     - {group: 'external-secrets.io', kind: 'ClusterSecretStore'}
+    - {group: 'cert-manager.io', kind: 'ClusterIssuer'}
     - {group: 'networking.k8s.io', kind: 'IngressClass'}
     - {group: 'rbac.authorization.k8s.io', kind: 'ClusterRole'}
     - {group: 'rbac.authorization.k8s.io', kind: 'ClusterRoleBinding'}

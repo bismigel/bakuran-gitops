@@ -16,6 +16,7 @@ spec:
     - { server: 'https://192.168.10.85:6443', namespace: inference }
     - { server: 'https://192.168.10.85:6443', namespace: external-secrets }
     - { server: 'https://192.168.10.85:6443', namespace: kube-system }
+    - { server: 'https://192.168.10.85:6443', namespace: cert-manager }
   clusterResourceWhitelist:
     - { group: '', kind: Namespace }
     - { group: 'rbac.authorization.k8s.io', kind: ClusterRole }
@@ -24,4 +25,5 @@ spec:
     - { group: 'admissionregistration.k8s.io', kind: MutatingWebhookConfiguration }
     - { group: 'admissionregistration.k8s.io', kind: ValidatingWebhookConfiguration }
     - { group: 'external-secrets.io', kind: ClusterSecretStore }
+    - { group: 'cert-manager.io', kind: ClusterIssuer }
     - { group: '', kind: PersistentVolume }
