@@ -12,21 +12,21 @@ tag: bakuran-step4c-deterministic
 
 global:
   model_catalog:
-    # Vela (vllm-sr/vela3-fast, apache-2.0): the semantic router's own classifier heads, on CPU. The published
-    # runtime carries no CUDA at all, so a GPU cannot help it however small the model is - 0.3B of parameters
-    # changes nothing about that. The weights (6.2 GB: one base + domain/fact_check/ner/relation/span/router
-    # adapters) sit on the models PVC, mounted at /app/models.
+    # Vela 3.1 pico-150m (vllm-sr/vela3.1-pico-150m, apache-2.0): the smallest CPU Vela, replacing Vela 3.0
+    # vela3-fast on 2026-12-26. 153M parameters in one 585 MiB safetensors (789 MiB repo vs 6.2 GiB for 3.0);
+    # choice/noul/span in one CPU forward pass. The runtime has no CUDA, so a GPU cannot help it; the weights sit
+    # on the models PVC under vllm-sr-models/, mounted at /app/models.
     #
     # Bindings are keyed by the SINGULAR signal names the router accepts (domain, not domains) - the validator
     # rejects anything else with "unknown signal type", which is how this was found before it reached the lane.
     deployments:
-      vela3-fast:
-        artifact: /app/models/vela3-fast
+      vela3-pico-150m:
+        artifact: /app/models/vela3.1-pico-150m
         provider: model_runtime
         device: cpu
     bindings:
-      domain: vela3-fast
-      fact_check: vela3-fast
+      domain: vela3-pico-150m
+      fact_check: vela3-pico-150m
   router:
     headers:
       debug: any
