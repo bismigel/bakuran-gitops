@@ -1,0 +1,22 @@
+# ExternalName Service for Jiffley Realms on malunggay-ai (.85:8099), while it runs
+# outside Bakuran.
+#
+# Uses `type: ExternalName` (`malunggay-ai.internal` -> 192.168.10.85 via Unbound on .1/.80),
+# matching `manifests/base/ai/service.yaml`: ArgoCD's default `resource.exclusions` skips
+# `v1/Endpoints` and `discovery.k8s.io/EndpointSlice`, whereas ExternalName is synced natively.
+#
+# Migrating Jiffley Realms into Bakuran k3s later only swaps this Service to a selector-based
+# ClusterIP Service pointing at the Deployment's pods - zero Cloudflare/DNS changes.
+apiVersion: v1
+kind: Service
+metadata:
+  name: realms-backend
+  namespace: apps
+spec:
+  type: ExternalName
+  externalName: malunggay-ai.internal
+  ports:
+    - name: http
+      port: 8099
+      targetPort: 8099
+      protocol: TCP

@@ -1,0 +1,31 @@
+# Public Ingress for Jiffley Realms (https://realms.jiffley.com), served through the existing
+# HA Cloudflare Tunnel (.81/.82 -> ingress-nginx -> realms-backend -> 192.168.10.85:8099).
+#
+# `upstream-vhost` is required with `type: ExternalName`: without it ingress-nginx rewrites
+# the Host header to `malunggay-ai.internal`, breaking same-origin WebSocket Origin checks.
+# `/status.json` is blocked at Cloudflare WAF (waf_custom.tf) rather than via `server-snippet`
+# because ingress-nginx 4.15.1 disables snippet annotations by default.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: realms
+  namespace: apps
+  annotations:
+    nginx.ingress.kubernetes.io/upstream-vhost: "realms.jiffley.com"
+    nginx.ingress.kubernetes.io/proxy-body-size: "2m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: realms.jiffley.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: realms-backend
+                port:
+                  number: 8099
