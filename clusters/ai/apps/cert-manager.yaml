@@ -14,6 +14,7 @@ spec:
     chart: cert-manager
     targetRevision: v1.22.0
     helm:
+      releaseName: cert-manager
       values: |
         # Matches production cert-manager (v1.22.0) and fixes the v1.16.0 ClusterIssuer
         # DNS-01 secret-lookup regression. Recursive public nameservers are required so
