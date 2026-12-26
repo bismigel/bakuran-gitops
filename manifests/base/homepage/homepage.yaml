@@ -48,10 +48,6 @@ data:
             href: https://grafana.bismigel.dev/d/homelab-network/network
             description: Perimeter, WireGuard, switch and Cilium health
             icon: kubernetes
-        - HolyArrs:
-            href: https://holyarrs.bismigel.dev
-            description: Anime and live-action acquisition, 1080p preferred
-            icon: sonarr
     - Media:
         - Jellyfin:
             # The LAN name, not the public one: `jellyfin.lan` resolves on the router's Unbound to the kube-vip
