@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - pdb.yaml
   - ingress.yaml
+  - oidc-secret.yaml

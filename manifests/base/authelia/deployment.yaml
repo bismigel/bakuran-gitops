@@ -5,6 +5,8 @@ metadata:
   namespace: authelia
   labels:
     app.kubernetes.io/name: authelia
+  annotations:
+    reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   selector:
@@ -47,6 +49,8 @@ spec:
                   key: password
             - name: X_AUTHELIA_CONFIG
               value: /config/configuration.yml
+            - name: X_AUTHELIA_CONFIG_FILTERS
+              value: template
           ports:
             - name: http
               containerPort: 9091

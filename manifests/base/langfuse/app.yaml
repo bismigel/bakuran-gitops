@@ -54,6 +54,7 @@ spec:
         R2_ACCESS_KEY_ID: "{{ .r2id }}"
         R2_SECRET_ACCESS_KEY: "{{ .r2secret }}"
         R2_ENDPOINT: "{{ .r2endpoint }}"
+        AUTH_CUSTOM_CLIENT_SECRET: "{{ .oidc_client_secret }}"
   data:
     - secretKey: secrets
       remoteRef: { key: langfuse-secrets }
@@ -65,6 +66,8 @@ spec:
       remoteRef: { key: r2-secret-access-key }
     - secretKey: r2endpoint
       remoteRef: { key: r2-endpoint }
+    - secretKey: oidc_client_secret
+      remoteRef: { key: authelia-oidc-client-langfuse }
 ---
 apiVersion: v1
 kind: Service
@@ -100,7 +103,13 @@ spec:
         - name: web
           image: langfuse/langfuse:4.101.0@sha256:4992628a2ba61e49224819c66a7de2aac7a0c7255ee51e1023ee492480ca0a47
           env:
-            - { name: NEXTAUTH_URL, value: "http://192.168.10.88:3000" }
+            - { name: NEXTAUTH_URL, value: "https://langfuse.lab.bismigel.dev" }
+            - { name: AUTH_CUSTOM_CLIENT_ID, value: "langfuse" }
+            - { name: AUTH_CUSTOM_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: langfuse-app, key: AUTH_CUSTOM_CLIENT_SECRET } } }
+            - { name: AUTH_CUSTOM_ISSUER, value: "https://auth.lab.bismigel.dev" }
+            - { name: AUTH_CUSTOM_NAME, value: "Authelia" }
+            - { name: AUTH_CUSTOM_SCOPE, value: "openid email profile" }
+            - { name: AUTH_CUSTOM_ALLOW_ACCOUNT_LINKING, value: "true" }
             - { name: TELEMETRY_ENABLED, value: "false" }
             # Ingestion runs in the worker: this process must not also try to be a worker, or two pipelines
             # consume the same Redis queue.

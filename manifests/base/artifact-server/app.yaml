@@ -147,7 +147,7 @@ spec:
             - name: ARTIFACT_SERVER_INSTALLATION_ID
               value: bakuran-prod
             - name: ARTIFACT_SERVER_ORIGIN
-              value: https://artifact.bismigel.dev
+              value: https://artifact.lab.bismigel.dev
             - name: ARTIFACT_SERVER_OBJECT_STORAGE_PROVIDER
               value: s3
             - name: ARTIFACT_SERVER_POSTGRES_MAX_CONNECTIONS
@@ -283,7 +283,7 @@ spec:
                 - name: ARTIFACT_SERVER_INSTALLATION_ID
                   value: bakuran-prod
                 - name: ARTIFACT_SERVER_ORIGIN
-                  value: https://artifact.bismigel.dev
+                  value: https://artifact.lab.bismigel.dev
                 - name: ARTIFACT_SERVER_OBJECT_STORAGE_PROVIDER
                   value: s3
                 - name: ARTIFACT_SERVER_POSTGRES_MAX_CONNECTIONS

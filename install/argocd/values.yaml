@@ -1,5 +1,5 @@
 global:
-  domain: argocd.bismigel.dev
+  domain: argocd.lab.bismigel.dev
 configs:
   # argocd-cm was bootstrap-owned (raw install.yaml) and its data was hand-patched: nothing in this
   # repository declared `resource.customizations.*` or `resource.exclusions`, so a rebuild reproduced
@@ -10,6 +10,20 @@ configs:
   cm:
     create: true
     accounts.mcp-readonly: apiKey, login
+    url: https://argocd.lab.bismigel.dev
+    oidc.config: |
+      name: Authelia
+      issuer: https://auth.lab.bismigel.dev
+      clientID: argocd
+      clientSecret: $argocd-oidc-secret:clientSecret
+      requestedScopes:
+        - openid
+        - profile
+        - email
+        - groups
+      requestedIDTokenClaims:
+        groups:
+          essential: true
     # An ExternalSecret that failed to reconcile is NOT an outage and must not read as one.
     # Bitwarden's API stalls roughly 5% of calls (measured 2026-11-27: 237 calls in 40 minutes,
     # ~10s then an error, no burst). ESO retries with backoff and the target Secret keeps its
@@ -158,6 +172,7 @@ configs:
       p, role:mcp-readonly, projects, get, *, allow
       p, role:mcp-readonly, logs, get, */*, allow
       g, mcp-readonly, role:mcp-readonly
+      g, admins, role:admin
   secret:
     createSecret: false
   params:

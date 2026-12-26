@@ -105,7 +105,32 @@ spec:
               protocol: TCP
           env:
             - name: WEBUI_URL
-              value: "https://chat.lan"
+              value: "https://chat.lab.bismigel.dev"
+            - name: ENABLE_OAUTH_SIGNUP
+              value: "true"
+            - name: OAUTH_MERGE_ACCOUNTS_BY_EMAIL
+              value: "true"
+            - name: OAUTH_PROVIDER_NAME
+              value: "Authelia"
+            - name: OPENID_PROVIDER_URL
+              value: "https://auth.lab.bismigel.dev/.well-known/openid-configuration"
+            - name: OAUTH_CLIENT_ID
+              value: "open-webui"
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: open-webui-oidc
+                  key: OAUTH_CLIENT_SECRET
+            - name: OAUTH_SCOPES
+              value: "openid email profile groups"
+            - name: ENABLE_OAUTH_ROLE_MANAGEMENT
+              value: "true"
+            - name: OAUTH_ALLOWED_ROLES
+              value: "admins,household"
+            - name: OAUTH_ADMIN_ROLES
+              value: "admins"
+            - name: OAUTH_ROLES_CLAIM
+              value: "groups"
             - name: WEBUI_AUTH
               value: "True"
             # Keep the env file the source of truth; the admin UI then cannot drift away from git.
