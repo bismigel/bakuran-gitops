@@ -11,6 +11,7 @@ spec:
   sourceRepos:
     - https://github.com/bismigel/bakuran-gitops.git
     - https://charts.external-secrets.io
+    - https://charts.jetstack.io
   destinations:
     - { server: 'https://192.168.10.85:6443', namespace: ai-gateway }
     - { server: 'https://192.168.10.85:6443', namespace: inference }
