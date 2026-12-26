@@ -33,69 +33,66 @@ data:
   services.yaml: |
     - Admin:
         - ArgoCD:
-            href: https://argocd.bismigel.dev
+            href: https://argocd.lab.bismigel.dev
             description: GitOps / cluster apps
             icon: argocd
         - Grafana:
-            href: https://grafana.bismigel.dev
+            href: https://grafana.lab.bismigel.dev
             description: Dashboards (incl. Homelab Power)
             icon: grafana
         - Longhorn:
-            href: https://longhorn.bismigel.dev
+            href: https://longhorn.lab.bismigel.dev
             description: Storage
             icon: longhorn
         - Network & Cilium:
-            href: https://grafana.bismigel.dev/d/homelab-network/network
+            href: https://grafana.lab.bismigel.dev/d/homelab-network/network
             description: Perimeter, WireGuard, switch and Cilium health
             icon: kubernetes
     - Media:
         - Jellyfin:
-            # The LAN name, not the public one: `jellyfin.lan` resolves on the router's Unbound to the kube-vip
-            # LoadBalancer address (192.168.10.84) and answers in ~27 ms, where the public name goes out through
-            # Cloudflare and back. The public URL is one click away in Bookmarks.
-            href: http://jellyfin.lan:8096
-            description: Media server (QSV transcoding) - LAN address
+            href: https://jellyfin.lab.bismigel.dev
+            description: Media server (QSV transcoding)
             icon: jellyfin
         - Sonarr:
-            href: https://sonarr.bismigel.dev
+            href: https://sonarr.lab.bismigel.dev
             description: TV show management
             icon: sonarr
         - Radarr:
-            href: https://radarr.bismigel.dev
+            href: https://radarr.lab.bismigel.dev
             description: Movie management
             icon: radarr
         - Prowlarr:
-            href: https://prowlarr.bismigel.dev
+            href: https://prowlarr.lab.bismigel.dev
             description: Indexer manager
             icon: prowlarr
         - Bazarr:
-            href: https://bazarr.bismigel.dev
+            href: https://bazarr.lab.bismigel.dev
             description: Subtitles
             icon: bazarr
         - qBittorrent:
-            href: https://qbittorrent.bismigel.dev
+            href: https://qbittorrent.lab.bismigel.dev
             description: Torrent downloads
             icon: qbittorrent
         - SABnzbd:
-            href: https://sabnzbd.bismigel.dev
+            href: https://sabnzbd.lab.bismigel.dev
             description: Usenet downloads
             icon: sabnzbd
     - Photos:
         - Immich:
-            href: https://immich.bismigel.dev
+            href: https://immich.lab.bismigel.dev
             description: Photo library (MacBook storage)
             icon: immich
     - Reading:
         - Kavita:
-            href: https://kavita.bismigel.dev
+            href: https://kavita.lab.bismigel.dev
             description: Books (EPUB/PDF/CBZ) with highlights
             icon: kavita
         - LazyLibrarian:
-            href: https://lazylibrarian.bismigel.dev
+            href: https://lazylibrarian.lab.bismigel.dev
             description: Book manager (Prowlarr → SAB → /books)
             icon: mdi-book-search
         - Audiobookshelf:
-            href: https://audiobookshelf.bismigel.dev
+            href: https://audiobookshelf.lab.bismigel.dev
             description: Audiobooks + podcasts (/mnt/media/audiobooks)
             icon: audiobookshelf
     - Infrastructure:
@@ -104,15 +101,31 @@ data:
             description: k3s API server
             icon: kubernetes
         - Homepage:
-            href: https://homepage.bismigel.dev
+            href: https://homepage.lab.bismigel.dev
             description: This dashboard
         - Status:
             href: https://status.bismigel.dev
             description: Public status page
         - Forgejo:
-            href: https://git.bismigel.dev
+            href: https://git.lab.bismigel.dev
             description: Local mirror of the GitHub repos
             icon: forgejo
+        - Authelia SSO:
+            href: https://auth.lab.bismigel.dev
+            description: Unified SSO & Passkeys
+            icon: authelia
+        - AI Chat (Open WebUI):
+            href: https://chat.lab.bismigel.dev
+            description: Local LLM chat + voice (malunggay-ai)
+            icon: open-webui
+        - Langfuse:
+            href: https://langfuse.lab.bismigel.dev
+            description: LLM traces & evals
+            icon: langfuse
+        - Artifact Server:
+            href: https://artifact.lab.bismigel.dev
+            description: Review artifacts
+            icon: mdi-file-document-outline
   kubernetes.yaml: |
     mode: cluster
     ingress: true

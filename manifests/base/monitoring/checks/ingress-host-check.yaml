@@ -93,6 +93,18 @@ spec:
                     check ingress-nginx-admin-controller.ingress-nginx-admin.svc.cluster.local "$h" admin
                   done
 
+                  # lab internal class: NetBird/LAN *.lab.bismigel.dev served by ingress-nginx-admin
+                  for h in auth.lab.bismigel.dev argocd.lab.bismigel.dev grafana.lab.bismigel.dev \
+                           longhorn.lab.bismigel.dev argo.lab.bismigel.dev runbook.lab.bismigel.dev \
+                           homepage.lab.bismigel.dev git.lab.bismigel.dev artifact.lab.bismigel.dev \
+                           langfuse.lab.bismigel.dev vault.lab.bismigel.dev jellyfin.lab.bismigel.dev \
+                           immich.lab.bismigel.dev audiobookshelf.lab.bismigel.dev kavita.lab.bismigel.dev \
+                           sonarr.lab.bismigel.dev radarr.lab.bismigel.dev prowlarr.lab.bismigel.dev \
+                           bazarr.lab.bismigel.dev qbittorrent.lab.bismigel.dev \
+                           sabnzbd.lab.bismigel.dev lazylibrarian.lab.bismigel.dev; do
+                    check ingress-nginx-admin-controller.ingress-nginx-admin.svc.cluster.local "$h" lab
+                  done
+
                   echo "failures: $fail (reported), delivery failures: $pushfail"
                   # Non-zero only if we could not report the findings.
                   [ "$pushfail" -eq 0 ]
