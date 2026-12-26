@@ -11,3 +11,4 @@ resources:
   - secrets.yaml
   - certificate.yaml
   - open-webui.yaml
+  - lab-ingress.yaml

@@ -21,6 +21,7 @@ resources:
   - infinity.yaml
   - semantic-router.yaml
   - vramsched.yaml
+  - vramsched-lab-ingress.yaml
   - networkpolicy.yaml
   - lane-closed.yaml
   - models.yaml

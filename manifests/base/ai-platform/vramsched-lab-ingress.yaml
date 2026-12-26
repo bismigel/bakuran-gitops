@@ -1,0 +1,39 @@
+# Let's Encrypt DNS-01 wildcard certificate and *.lab.bismigel.dev Ingress for vramsched.
+# The existing .lan Certificate/Ingress stay in place during cutover.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vramsched-lab-tls
+  namespace: inference
+spec:
+  secretName: vramsched-lab-tls
+  dnsNames:
+    - "*.lab.bismigel.dev"
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vramsched-lab
+  namespace: inference
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "420"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "420"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [vramsched-malunggay.lab.bismigel.dev]
+      secretName: vramsched-lab-tls
+  rules:
+    - host: vramsched-malunggay.lab.bismigel.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vramsched
+                port:
+                  number: 8080

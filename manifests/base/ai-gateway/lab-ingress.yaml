@@ -1,0 +1,72 @@
+# Let's Encrypt DNS-01 certificate and *.lab.bismigel.dev Ingresses for the gateway.
+# The wildcard uses the _acme-challenge.lab.bismigel.dev TXT record (transparent in Unbound)
+# and keeps individual hostnames out of Certificate Transparency logs. The existing .lan
+# Certificates/Ingresses stay in place during cutover.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ai-lab-tls
+  namespace: ai-gateway
+spec:
+  secretName: ai-lab-tls
+  dnsNames:
+    - "*.lab.bismigel.dev"
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: litellm-lab
+  namespace: ai-gateway
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: 'off'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '600'
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - llm.lab.bismigel.dev
+      secretName: ai-lab-tls
+  rules:
+    - host: llm.lab.bismigel.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: litellm
+                port:
+                  number: 4000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: open-webui-lab
+  namespace: ai-gateway
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: 'off'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '600'
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - chat.lab.bismigel.dev
+      secretName: ai-lab-tls
+  rules:
+    - host: chat.lab.bismigel.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: open-webui
+                port:
+                  number: 8080
