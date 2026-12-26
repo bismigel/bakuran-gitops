@@ -64,6 +64,8 @@ spec:
     - {server: https://kubernetes.default.svc, namespace: ai}
     - {server: https://kubernetes.default.svc, namespace: apps}
     - {server: https://kubernetes.default.svc, namespace: argocd}
+    # Authelia SSO (OIDC + ForwardAuth), owner request 2026-12-26.
+    - {server: https://kubernetes.default.svc, namespace: authelia}
     - {server: https://kubernetes.default.svc, namespace: books}
     - {server: https://kubernetes.default.svc, namespace: cert-manager}
     - {server: https://kubernetes.default.svc, namespace: default}

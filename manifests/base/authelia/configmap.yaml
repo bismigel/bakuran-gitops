@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authelia-config
+  namespace: authelia
+data:
+  configuration.yml: |
+    theme: auto
+    server:
+      address: 'tcp://0.0.0.0:9091'
+    log:
+      level: info
+    totp:
+      issuer: 'Bakuran Lab'
+    webauthn:
+      display_name: 'Bakuran Lab'
+      enable_passkey_login: true
+    authentication_backend:
+      file:
+        path: /secrets/users_database.yml
+        watch: true
+    session:
+      name: authelia_session
+      cookies:
+        - domain: lab.bismigel.dev
+          authelia_url: https://auth.lab.bismigel.dev
+          default_redirection_url: https://homepage.lab.bismigel.dev
+          inactivity: 24h
+          expiration: 7d
+          remember_me: 30d
+    storage:
+      postgres:
+        address: 'tcp://authelia-pg-rw.authelia.svc.cluster.local:5432'
+        database: authelia
+        username: authelia
+    notifier:
+      filesystem:
+        filename: /tmp/notification.txt
+    access_control:
+      default_policy: deny
+      rules:
+        # Keep *arr API clients and mobile apps (API-key auth) working without SSO.
+        - domain:
+            - sonarr.lab.bismigel.dev
+            - radarr.lab.bismigel.dev
+            - prowlarr.lab.bismigel.dev
+            - bazarr.lab.bismigel.dev
+            - qbittorrent.lab.bismigel.dev
+            - sabnzbd.lab.bismigel.dev
+            - lazylibrarian.lab.bismigel.dev
+          resources:
+            - '^/api([/?].*)?$'
+          policy: bypass
+        - domain:
+            - longhorn.lab.bismigel.dev
+            - argo.lab.bismigel.dev
+            - runbook.lab.bismigel.dev
+          subject:
+            - 'group:admins'
+          policy: two_factor
+        - domain:
+            - sonarr.lab.bismigel.dev
+            - radarr.lab.bismigel.dev
+            - prowlarr.lab.bismigel.dev
+            - bazarr.lab.bismigel.dev
+            - qbittorrent.lab.bismigel.dev
+            - sabnzbd.lab.bismigel.dev
+            - lazylibrarian.lab.bismigel.dev
+            - homepage.lab.bismigel.dev
+          subject:
+            - 'group:admins'
+            - 'group:household'
+          policy: one_factor
+    # Phase 2 OIDC clients attach here, once at least one real client exists.
+    # Authelia 4.39 rejects `identity_providers.oidc` with an empty `clients: []`,
+    # so the block is omitted until then. The OIDC secret files are already
+    # mounted at /secrets (oidc-hmac-secret, oidc-jwks-key.pem).
+    #
+    # identity_providers:
+    #   oidc:
+    #     hmac_secret: /secrets/oidc-hmac-secret
+    #     jwks:
+    #       - key: /secrets/oidc-jwks-key.pem
+    #     clients:
+    #       - client_id: grafana
+    #         client_name: Grafana
+    #         ...
