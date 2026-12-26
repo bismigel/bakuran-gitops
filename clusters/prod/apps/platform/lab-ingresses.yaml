@@ -1,0 +1,26 @@
+# Private *.lab.bismigel.dev Ingresses on nginx-admin (Authelia ForwardAuth + native auth).
+# sync-wave 3: after authelia (wave 2), which the ForwardAuth Ingresses point at.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lab-ingresses
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: prod
+  source:
+    repoURL: https://github.com/bismigel/bakuran-gitops.git
+    targetRevision: main
+    path: manifests/base/lab-ingresses
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
