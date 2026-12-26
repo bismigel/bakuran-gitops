@@ -15,6 +15,8 @@ spec:
       labels:
         app.kubernetes.io/name: authelia
     spec:
+      # Prevent k8s from injecting AUTHELIA_PORT=tcp://... (collides with server.address in Authelia 4.39).
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
