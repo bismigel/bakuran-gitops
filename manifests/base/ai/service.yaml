@@ -2,7 +2,7 @@
 # Workloads call `https://llm.ai.svc:443/v1` with their per-workload virtual key from ESO and
 # validate TLS against the `ai-ca-bundle` ConfigMap in this namespace.
 #
-# Uses `type: ExternalName` (`llm.lan` -> 192.168.10.85 via Unbound on .1 and .80): ArgoCD's
+# Uses `type: ExternalName` (`llm.lab.bismigel.dev` -> 192.168.10.85 via Unbound on .1 and .80, Let's Encrypt TLS): ArgoCD's
 # default `resource.exclusions` skips both `v1/Endpoints` and `discovery.k8s.io/EndpointSlice`,
 # whereas an ExternalName Service is synced natively by ArgoCD with zero raw IPs in GitOps.
 apiVersion: v1
@@ -12,7 +12,7 @@ metadata:
   namespace: ai
 spec:
   type: ExternalName
-  externalName: llm.lan
+  externalName: llm.lab.bismigel.dev
   ports:
     - name: https
       protocol: TCP

@@ -74,24 +74,11 @@ spec:
                   # public class: served by the main ingress controller
                   for h in bismigel.dev www.bismigel.dev ciceley.cc www.ciceley.cc \
                            miguelarbis.dev www.miguelarbis.dev status.bismigel.dev \
-                           jellyfin.bismigel.dev immich.bismigel.dev kavita.bismigel.dev \
-                           audiobookshelf.bismigel.dev tools.ciceley.cc git.bismigel.dev artifact.bismigel.dev; do
+                           jellyfin.bismigel.dev tools.ciceley.cc realms.jiffley.com; do
                     check ingress-nginx-controller.ingress-nginx.svc.cluster.local "$h" public
                   done
 
-                  # admin class: the LAN-only UI surfaces (Access in front of them externally)
-                  for h in argocd.bismigel.dev sonarr.bismigel.dev radarr.bismigel.dev \
-                           prowlarr.bismigel.dev bazarr.bismigel.dev qbittorrent.bismigel.dev \
-                           sabnzbd.bismigel.dev grafana.bismigel.dev \
-                           longhorn.bismigel.dev homepage.bismigel.dev \
-                           lazylibrarian.bismigel.dev runbook.bismigel.dev; do
-                  # agent.bismigel.dev left this list 2026-12-09: it was hermes's dashboard and hermes
-                  # is gone (deleted 2026-12-09), so the name answered 404 with no Ingress behind it and
-                  # this check fired IngressHostBroken every five minutes - correctly, about a host
-                  # nobody meant to keep. holyarrs.bismigel.dev left 2026-12-26 when the app was
-                  # retired (SQLITE_IOERR after reboot); the PVC is retained, the Ingress is gone.
-                    check ingress-nginx-admin-controller.ingress-nginx-admin.svc.cluster.local "$h" admin
-                  done
+                  # Admin/internal hosts moved to *.lab.bismigel.dev on ingress-nginx-admin via NetBird + Authelia SSO.
 
                   # lab internal class: NetBird/LAN *.lab.bismigel.dev served by ingress-nginx-admin
                   for h in auth.lab.bismigel.dev argocd.lab.bismigel.dev grafana.lab.bismigel.dev \

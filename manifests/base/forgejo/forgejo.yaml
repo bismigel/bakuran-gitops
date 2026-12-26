@@ -206,8 +206,8 @@ spec:
               containerPort: 3000
           env:
             # --- identity ---
-            - { name: GITEA__server__DOMAIN, value: git.bismigel.dev }
-            - { name: GITEA__server__ROOT_URL, value: "https://git.bismigel.dev/" }
+            - { name: GITEA__server__DOMAIN, value: git.lab.bismigel.dev }
+            - { name: GITEA__server__ROOT_URL, value: "https://git.lab.bismigel.dev/" }
             - { name: GITEA__server__HTTP_PORT, value: "3000" }
             - { name: GITEA__server__PROTOCOL, value: http }
             # --- no SSH listener: git over HTTPS only, so nothing new to expose ---

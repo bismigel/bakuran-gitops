@@ -232,7 +232,7 @@ data:
             regex: '([^:]+)(?::\d+)?'
             replacement: '$1:9100'
             target_label: __address__
-      # Gaming PC (gaming.lan, .86) - host metrics from node_exporter on :9100.
+      # Gaming PC (gaming.lab.bismigel.dev, .86) - host metrics from node_exporter on :9100.
       #
       # The box is not a cluster node, has no reachable SSH and runs Arch on Kalachuchi-PC,
       # hand-managed. nftables admits tcp/9100 from 192.168.10.80-82 and 192.168.20.50 (the
@@ -260,7 +260,7 @@ data:
         static_configs:
           - targets: ['192.168.10.86:9100']
             labels:
-              instance: 'gaming.lan'
+              instance: 'gaming.lab.bismigel.dev'
               host: 'gaming-pc'
       - job_name: 'kepler'
           # Power exporter. Chart 0.14.3 dropped hostNetwork/hostPort 9102 and listens on
@@ -347,8 +347,6 @@ data:
               # while measuring a host that could vanish any time. Probe the canonical one.
               - https://shortlist.jiffley.com/healthz
               - https://jellyfin.bismigel.dev/
-              - https://immich.bismigel.dev/api/server/ping
-              - https://kavita.bismigel.dev/
         relabel_configs:
           - source_labels: [__address__]
             target_label: __param_target
