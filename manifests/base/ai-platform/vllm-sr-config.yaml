@@ -130,8 +130,8 @@ providers:
             header: Authorization
             prefix: ""
     - name: local-pool
-      # The generic path's target: a LiteLLM GROUP with two deployments - Qwen4-35B-A3B on the XTX (IQ4R v4) and
-      # the same model on the A4500 (IQ3_XXS). Same model, two readers.
+      # The generic path's target: a LiteLLM GROUP. With .86 down (2026-12-26) it has one deployment - Qwen4-35B-A3B
+      # on the A4500 (IQ3_XXS); when .86 is restored it adds the XTX (IQ4R v4). Same model, two readers.
       # The host choice happens there, by least-busy, because only LiteLLM can see which lane is free. This entry
       # is deliberately thin - the router decides the CLASS, the pool decides the HOST.
       provider_model_id: local-pool

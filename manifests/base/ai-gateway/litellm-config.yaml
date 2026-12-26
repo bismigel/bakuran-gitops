@@ -80,12 +80,18 @@ data:
       # GPU was idle next to it. A 4-request burst mid-wave made it concrete: two answered in 0.31 s on the gaming PC
       # while the two queued on the saturated A4500 took 7.0 s.
       #
-      # So: two members, least-busy, and the preference becomes emergent rather than declared. Capacity is 6 slots
-      # again (2 on `.85`, 4 on `.86`). least-busy is not slot-aware, so the split follows concurrency - a short
-      # sequential probe favours the faster A4500, a wave fills the 4-slot host first. That is distribution, not
-      # balance, and it is the shape that keeps both cards busy.
+      # So: two members when .86 is serving qwen4, least-busy, and the preference becomes emergent rather than
+      # declared. Capacity is 6 slots while both are up (2 on `.85`, 4 on `.86`). least-busy is not slot-aware, so
+      # the split follows concurrency - a short sequential probe favours the faster A4500, a wave fills the 4-slot
+      # host first. That is distribution, not balance, and it is the shape that keeps both cards busy.
       #
-      # The accepted cost, unchanged and still true: the members run DIFFERENT quants (`.85` UD-IQ3_XXS, `.86`
+      # 2026-12-26: the .86 member is REMOVED from this group until .86 comes back. The gaming PC now runs
+      # Radiance 2.12.1 with Muse-Glimmer 1.5 (model `muse15`) bound to 127.0.0.1:8000, so the gateway's
+      # connection is refused and the loaded model is no longer qwen4. While .86 is down, least-busy kept picking
+      # the dead member and counting 7 failed attempts in 10 minutes; the group has ONE member (local-a4500). The
+      # `local-xtx` host alias still names .86 and will fail until .86 is restored.
+      #
+      # The accepted cost when both members are present: they run DIFFERENT quants (`.85` UD-IQ3_XXS, `.86`
       # IQ4R v4), so the same prompt can read differently depending on which answers. Each request stays on one
       # member for its whole life, so a single task is internally consistent; only cross-task comparison sees the
       # difference. Anyone who must pin one reader still has `local-a4500` and `local-xtx`.
@@ -97,24 +103,6 @@ data:
           api_base: http://vramsched.inference.svc.cluster.local:8080/v1
           api_key: "none"
           timeout: 300
-      - model_name: local-pool
-        litellm_params:
-          # SAMPLING pinned, not inherited (2026-12-15). Both lanes were serving llama.cpp defaults - temperature
-          # 1.0, top_p 0.95 - because nothing set them: no lane flag, no gateway param, no client. Qwen3-30B-A3B's
-          # model card asks for Temperature=0.7, TopP=0.8, TopK=20, MinP=0; running hotter costs instruction and tool
-          # adherence, which is the job here. Measured on our 6-task gate before the change: .86 14/18, .85 9/18.
-          temperature: 0.7
-          top_p: 0.8
-          # Qwen4-35B-A3B IQ4R v4, 4 slots at 126 976 per request (measured: /props total_slots 4), on the same
-          # gaming PC that `local-xtx` names directly.
-          model: openai/qwen4-35b-a3b-iq4r-v4
-          api_base: http://192.168.10.86:8000/v1
-          api_key: os.environ/GAMING_API_KEY
-          extra_body:
-            chat_template_kwargs:
-              enable_thinking: false
-            reasoning_effort: low
-          timeout: 60
       # --- Host-scoped aliases (2026-12-12, owner directive) -------------------------------------------------
       # The client surface names a HOST, never a backend: "the model has to be set and forget, we change on the
       # gateway/routing". A lane or reader change retargets one of these lines and no client changes at all.
