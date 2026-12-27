@@ -57,6 +57,7 @@ data:
   MalunggayHostMemoryLow: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
   MalunggayLaneNotCompleting: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
   MalunggayModelsDiskFillingUp: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaymodelsdiskfillingup"
+  MalunggayPodPending: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
   MediaPoolCritical: "action=- where=workstation severity=critical runbook=https://runbook.bismigel.dev/runbook/26-storage-etcd-longhorn-disks/#mediapoolcritical"
   MediaPoolDaysToFull: "action=- where=workstation severity=warning runbook=https://runbook.bismigel.dev/runbook/26-storage-etcd-longhorn-disks/#mediapooldaystofull"
   NetdevCollectBroken: "action=netdev-collect-broken where=cluster severity=warning runbook=https://runbook.bismigel.dev/runbook/24-network-devices-router-switch-ap/#netdevcollectbroken"

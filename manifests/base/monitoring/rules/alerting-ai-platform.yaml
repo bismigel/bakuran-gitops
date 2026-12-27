@@ -148,6 +148,17 @@ data:
             annotations:
               summary: "malunggay-ai host MemAvailable under 8% for 5m (real RAM pressure, not Allocatable)"
               runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
+          - alert: MalunggayPodPending
+            # kube-state-metrics on .85 (job ksm-malunggay): a pod stuck Pending for 10m means
+            # scheduling failed - ResourceQuota requests, nodeSelector, missing PV. This is the
+            # early signal for the failure mode from the 2026-12-27 quota sync where a Deployment's
+            # ReplicaSet could not create pods and only warning events showed it.
+            expr: kube_pod_status_phase{job="ksm-malunggay",phase="Pending"} == 1
+            for: 10m
+            labels: { severity: warning }
+            annotations:
+              summary: "pod {{ $labels.namespace }}/{{ $labels.pod }} on malunggay-ai has been Pending for 10m"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
           - alert: LiteLLMUpstreamAuthOrModelError
             # Distinct from EasyShortlistLLMFallback and planned 503 lane-closed: catches upstream API key drift (401/403)
             # or renamed upstream model IDs (404) on any alias within minutes.

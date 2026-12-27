@@ -151,3 +151,4 @@ group:
   - VramschedModelStuckStarting
   - LabEndpointDown
   - MalunggayHostMemoryLow
+  - MalunggayPodPending
