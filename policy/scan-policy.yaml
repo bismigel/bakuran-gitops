@@ -15,7 +15,7 @@ exceptions:
   # service-account token and no secrets, and its NetworkPolicy lets it reach only the public internet and DNS.
   # Revisit on the first Playwright image that bumps npm (renovate), or by the expiry, whichever comes first.
   - id: CVE-2026-59873
-    image: mcr.microsoft.com/playwright:v1.60.0-noble
+    image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
     reason: "npm-bundled tar in the playwright image; only unpacks the pinned playwright@1.60.0 at pod start; isolated pod"
     owner: miguel
     expires: 2027-01-26
