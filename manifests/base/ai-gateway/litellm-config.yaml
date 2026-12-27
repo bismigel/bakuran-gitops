@@ -97,7 +97,7 @@ data:
       # difference. Anyone who must pin one reader still has `local-a4500` and `local-xtx`.
       - model_name: local-pool
         litellm_params:
-          # A4500 (.85) is owned by vramsched (mode alias local-a4500, default qwen).
+          # A4500 (.85) is owned by vramsched (mode alias local-a4500, default glimmer).
           # Sampling/thinking live in vramsched per-model default_params.
           model: openai/local-a4500
           api_base: http://vramsched.inference.svc.cluster.local:8080/v1
@@ -144,8 +144,8 @@ data:
             thinking_budget: 256
       - model_name: local-a4500
         litellm_params:
-          # A4500 (.85) via vramsched: mode alias local-a4500 (default qwen; glimmer
-          # added once its image is ready). Sampling/thinking live in vramsched default_params.
+          # A4500 (.85) via vramsched: mode alias local-a4500 (glimmer only since 2026-12-27;
+          # sampling/thinking live in vramsched default_params).
           model: openai/local-a4500
           api_base: http://vramsched.inference.svc.cluster.local:8080/v1
           api_key: "none"

@@ -10,9 +10,8 @@
 # Node resource budget on malunggay-ai (30.93 GiB RAM / 8000m CPU capacity; **17.93 GiB / 7000m
 # Allocatable** after kubelet system-reserved=12Gi (mirrors dev-herdr.slice MemoryMax in
 # bakuran-infra hosts/malunggay-ai/dev.nix) + kube-reserved=1Gi / 500m CPU):
-#   - Memory partition: resource-quotas.yaml (requests.memory 16Gi = steady services ~3.05 GiB
-#     + one engine at a time: Qwen 12Gi / Glimmer 6Gi). Re-check that arithmetic before raising
-#     any request; the node has no spare Allocatable beyond it.
+#   - Memory partition: resource-quotas.yaml (requests.memory 12Gi = steady services ~3.17 GiB
+#     + Glimmer 6Gi; Qwen removed 2026-12-27). Re-check that arithmetic before raising any request.
 #   - Priority: priority-classes.yaml (inference-critical for engine pods + vramsched).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
