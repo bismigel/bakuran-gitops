@@ -11,8 +11,9 @@
 #
 # Image tags are pinned by digest (policy/deployment.rego). The Playwright image must match the Python `playwright`
 # package inside Open WebUI (1.60.0 in v0.14.3): the client and server protocol versions have to agree.
-# The browsers ship in the image; the `playwright` node package that `run-server` needs is fetched by `npx` at start
-# (pinned exact version, cached in an emptyDir), hence the egress to registry.npmjs.org and the long startupProbe.
+# Playwright server image (github.com/bismigel/playwright-server): bakes `playwright@1.60.0` into the official
+# v1.60.0-noble base at build time and removes npm/npx, so the pod starts offline (no npm registry egress) and the
+# npm-bundled-tar CVE (CVE-2026-59873) no longer exists in the image - no scan exception is needed.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -201,14 +202,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: playwright
-          image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+          image: ghcr.io/bismigel/playwright-server@sha256:848e5b01a958608da45fe1bd4e3a09572227408c9bf7a294627941fee17d5395
           imagePullPolicy: IfNotPresent
-          command: ["npx", "-y", "playwright@1.60.0", "run-server", "--port", "3000", "--host", "0.0.0.0"]
-          env:
-            - name: HOME
-              value: /tmp/home
-            - name: npm_config_cache
-              value: /tmp/home/.npm
           ports:
             - containerPort: 3000
               name: ws
@@ -221,7 +216,7 @@ spec:
             tcpSocket:
               port: 3000
             periodSeconds: 5
-            failureThreshold: 60
+            failureThreshold: 24
           readinessProbe:
             tcpSocket:
               port: 3000
@@ -242,16 +237,11 @@ spec:
           volumeMounts:
             - name: shm
               mountPath: /dev/shm
-            - name: home
-              mountPath: /tmp/home
       volumes:
         - name: shm
           emptyDir:
             medium: Memory
             sizeLimit: 1Gi
-        - name: home
-          emptyDir:
-            sizeLimit: 512Mi
 ---
 # Only Open WebUI may connect; these pods may only reach cluster DNS and the public internet.
 # Every ipBlock `except` below is the same list: RFC1918 (covers the LAN, VLANs, pod and service CIDRs), CGNAT
