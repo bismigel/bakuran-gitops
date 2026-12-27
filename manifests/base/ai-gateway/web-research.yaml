@@ -1,0 +1,327 @@
+# Self-hosted web research for Open WebUI (2026-12-27): SearXNG (search) + a Playwright server (JS-rendering page
+# loader). Open WebUI reaches both in-cluster (see the WEB_SEARCH_* / WEB_LOADER_* / PLAYWRIGHT_* env in open-webui.yaml);
+# nothing here is exposed outside the namespace. Everything stays local: no cloud search API, no cloud LLM.
+#
+# Threat model, because a browser that fetches model-chosen URLs is an SSRF primitive:
+#   - Open WebUI validates a URL (public IPs only, ENABLE_RAG_LOCAL_WEB_FETCH is off) before it asks the browser to
+#     load it, but it cannot see redirects or sub-resources the page triggers inside Chromium.
+#   - The Playwright WebSocket is an unauthenticated remote browser: whoever can reach :3000 can drive Chromium.
+#   So the NetworkPolicies below (a) allow only open-webui to connect to either service and (b) let these two pods reach
+#   the public internet and cluster DNS only: no RFC1918 (LAN, pod and service CIDRs), no link-local, no NetBird CGNAT.
+#
+# Image tags are pinned by digest (policy/deployment.rego). The Playwright image must match the Python `playwright`
+# package inside Open WebUI (1.60.0 in v0.14.3): the client and server protocol versions have to agree.
+# The browsers ship in the image; the `playwright` node package that `run-server` needs is fetched by `npx` at start
+# (pinned exact version, cached in an emptyDir), hence the egress to registry.npmjs.org and the long startupProbe.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: searxng-settings
+  namespace: ai-gateway
+  labels:
+    app: searxng
+data:
+  settings.yml: |
+    use_default_settings:
+      engines:
+        remove:
+          - ahmia   # tor hidden-service engines: no tor in this cluster
+          - torch
+    general:
+      instance_name: "bakuran-searxng"
+      debug: false
+      enable_metrics: false
+    search:
+      safe_search: 0
+      autocomplete: ""
+      # json is what Open WebUI calls (`/search?q=..&format=json`); html is for a human debugging through port-forward.
+      formats:
+        - html
+        - json
+    server:
+      bind_address: "0.0.0.0"
+      port: 8080
+      method: GET
+      limiter: false          # private, ClusterIP-only, one client; the limiter needs valkey and is for public instances
+      image_proxy: false
+      public_instance: false
+      # Placeholder only: the real key comes from env SEARXNG_SECRET (Secret `searxng`, from BWS `searxng-secret`).
+      # SearXNG refuses to start with its stock "ultrasecretkey".
+      secret_key: "overridden-by-env-SEARXNG_SECRET"
+    outgoing:
+      request_timeout: 6.0
+      max_request_timeout: 12.0
+      pool_connections: 50
+      pool_maxsize: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: searxng
+  namespace: ai-gateway
+  labels:
+    app: searxng
+spec:
+  type: ClusterIP
+  selector:
+    app: searxng
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: searxng
+  namespace: ai-gateway
+  labels:
+    app: searxng
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: searxng
+  template:
+    metadata:
+      labels:
+        app: searxng
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: malunggay-ai
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: searxng
+          # 2026.12.26-34c191342 (== `latest` on 2026-12-27), digest re-verified against the registry.
+          image: docker.io/searxng/searxng:2026.12.26-34c191342@sha256:65fbc80818551d6709ec3e231a4c33fa10fa51102be750fae1cffa0f5d29103b
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: SEARXNG_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: searxng
+                  key: SEARXNG_SECRET
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          volumeMounts:
+            - name: settings
+              mountPath: /etc/searxng/settings.yml
+              subPath: settings.yml
+              readOnly: true
+      volumes:
+        - name: settings
+          configMap:
+            name: searxng-settings
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: playwright
+  namespace: ai-gateway
+  labels:
+    app: playwright
+spec:
+  type: ClusterIP
+  selector:
+    app: playwright
+  ports:
+    - name: ws
+      port: 3000
+      targetPort: 3000
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: playwright
+  namespace: ai-gateway
+  labels:
+    app: playwright
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: playwright
+  template:
+    metadata:
+      labels:
+        app: playwright
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: malunggay-ai
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # `pwuser` in the Playwright image
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: playwright
+          image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+          imagePullPolicy: IfNotPresent
+          command: ["npx", "-y", "playwright@1.60.0", "run-server", "--port", "3000", "--host", "0.0.0.0"]
+          env:
+            - name: HOME
+              value: /tmp/home
+            - name: npm_config_cache
+              value: /tmp/home/.npm
+          ports:
+            - containerPort: 3000
+              name: ws
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          startupProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 3Gi    # includes the 1Gi /dev/shm below (a memory-backed emptyDir counts against the limit)
+          volumeMounts:
+            - name: shm
+              mountPath: /dev/shm
+            - name: home
+              mountPath: /tmp/home
+      volumes:
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+        - name: home
+          emptyDir:
+            sizeLimit: 512Mi
+---
+# Only Open WebUI may connect; these pods may only reach cluster DNS and the public internet.
+# Every ipBlock `except` below is the same list: RFC1918 (covers the LAN, VLANs, pod and service CIDRs), CGNAT
+# 100.64/10 (NetBird overlay), link-local/metadata 169.254/16 and loopback.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: searxng-isolate
+  namespace: ai-gateway
+spec:
+  podSelector:
+    matchLabels:
+      app: searxng
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: open-webui
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: playwright-isolate
+  namespace: ai-gateway
+spec:
+  podSelector:
+    matchLabels:
+      app: playwright
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: open-webui
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
