@@ -43,6 +43,9 @@ data:
             # WHAT THIS GIVES UP, said out loud: the hang this rule exists for ("an OOM inside llama.cpp presents
             # as a hang, not an error") now sits only ~320 MiB below the threshold instead of ~500. The hard-crash
             # half is covered by KubePodCrashLooping; the hang half is covered by MalunggayLaneNotCompleting below.
+            # 2026-12-27: the A4500 is Glimmer-only (mode a4500, 18 500 MiB reserved; Qwen lane removed).
+            # Measured with Glimmer Active: DCGM_FI_DEV_FB_FREE = 1 837 MiB. The 1 024 MiB threshold stays
+            # (warns at ~800 MiB below the Glimmer baseline).
             expr: DCGM_FI_DEV_FB_FREE{job="malunggay-dcgm"} < 1024
             for: 10m
             labels: { severity: warning }
@@ -158,6 +161,49 @@ data:
             labels: { severity: warning }
             annotations:
               summary: "pod {{ $labels.namespace }}/{{ $labels.pod }} on malunggay-ai has been Pending for 10m"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
+          - alert: MalunggayResearchPodNotReady
+            # kube-state-metrics on .85 (job ksm-malunggay): an ai-gateway research/chat pod is not Ready
+            # for 5m (searxng, playwright or open-webui). DeploymentReplicasUnavailable is the 15m
+            # backstop; this is the earlier, per-pod signal after a web-research rollout.
+            expr: |
+              kube_pod_status_ready{job="ksm-malunggay",namespace="ai-gateway",pod=~"searxng-.*|playwright-.*|open-webui-.*",condition="true"} == 0
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "malunggay-ai research/chat pod {{ $labels.pod }} is not Ready for 5m"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
+          - alert: MalunggayResearchProbeFailing
+            # Synthetic probe written by the .85 ai-research-probe systemd timer (modules/ai-research-probe.nix)
+            # to the node-exporter textfile collector (job malunggay-node): SearXNG JSON search must return
+            # results >= 1; Playwright WebSocket handshake must return 101. Catches a search engine scrape
+            # break that still answers HTTP 200 with zero results.
+            expr: min by (component) (ai_research_probe_success{component=~"searxng|playwright"}) == 0
+            for: 10m
+            labels: { severity: warning }
+            annotations:
+              summary: "malunggay-ai research probe failing for {{ $labels.component }} (10m)"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
+          - alert: MalunggayResearchProbeStale
+            # The probe timer runs every 5m; no successful write for 15m means the probe itself stopped
+            # (timer disabled, kubectl exec failing without reaching Python, textfile dir issue).
+            expr: |
+              time() - max(ai_research_probe_last_run_timestamp_seconds{job="malunggay-node"}) > 900
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "malunggay-ai research probe has not run for 15m (the probe itself is broken)"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
+          - alert: OpenWebUIBackupStale
+            # modules/backup-openwebui.nix runs nightly at 03:35 on .85 and writes the timestamp to the
+            # node-exporter textfile collector after the R2 upload succeeds. >36h means two scheduled runs
+            # or one run plus slack failed; before this alert a failed backup was only in the journal.
+            expr: |
+              time() - max(openwebui_backup_last_success_timestamp_seconds{job="malunggay-node"}) > 129600
+            for: 10m
+            labels: { severity: warning }
+            annotations:
+              summary: "Open WebUI backup on malunggay-ai is older than 36h"
               runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
           - alert: LiteLLMUpstreamAuthOrModelError
             # Distinct from EasyShortlistLLMFallback and planned 503 lane-closed: catches upstream API key drift (401/403)

@@ -210,6 +210,12 @@ spec:
               value: "50000"
             - name: BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL
               value: "True"
+            # Web research runs through Open WebUI's forced-RAG path (chat_web_search_handler) instead of
+            # native tool calling: local models emit tool calls inconsistently and native tool calls default
+            # to a tool-approval pause. With legacy, SearXNG search + Playwright page fetches run before the
+            # answer and return as cited sources (verified end-to-end 2026-12-27).
+            - name: DEFAULT_MODEL_PARAMS
+              value: '{"function_calling":"legacy"}'
             - name: SCARF_NO_ANALYTICS
               value: "True"
             - name: DO_NOT_TRACK
