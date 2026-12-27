@@ -91,6 +91,7 @@ data:
         k8s_pod:
           namespace: inference
           pod_name_prefix: vramsched-qwen4
+          priority_class_name: inference-critical
           image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085
           runtime_class: nvidia
           container_port: 8000
@@ -169,6 +170,7 @@ data:
         k8s_pod:
           namespace: inference
           pod_name_prefix: vramsched-glimmer
+          priority_class_name: inference-critical
           image: ghcr.io/bismigel/basalt-ampere:glimmer-20261225
           image_pull_policy: IfNotPresent
           runtime_class: nvidia
@@ -262,13 +264,14 @@ spec:
         app.kubernetes.io/component: scheduler
     spec:
       serviceAccountName: vramsched
+      priorityClassName: inference-critical
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
       containers:
         - name: scheduler
-          image: ghcr.io/bismigel/vramsched@sha256:090bacdc686b0ed3583e5522a6434ba9b125121f73b0cdcec50f0caab48b57d0
+          image: ghcr.io/bismigel/vramsched@sha256:ffc868cba01fb49cea6f1404c7da6e7a64c943ce86d5b2ecf07a364f0e775993
           imagePullPolicy: IfNotPresent
           args: ["serve", "--config", "/etc/vramsched/config.yaml"]
           envFrom:
@@ -311,8 +314,8 @@ spec:
           configMap:
             name: vramsched-config
         - name: state
-          emptyDir:
-            sizeLimit: 16Mi
+          persistentVolumeClaim:
+            claimName: vramsched-state
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi

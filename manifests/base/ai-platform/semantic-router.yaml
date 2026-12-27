@@ -3,7 +3,7 @@
 # ClusterIP-only until `ROUTING_EVAL_LIVE=1 check-routing-eval --live` proves <5% misroute and
 # <50 ms p95 router overhead against the 105-case golden corpus in Step 4B.
 #
-# Combined resource share on malunggay-ai (7000m CPU / 25.93 GiB RAM Allocatable after #106):
+# Combined resource share on malunggay-ai (7000m CPU / 17.93 GiB RAM Allocatable):
 #   vllm-semantic-router: req 250m CPU / 512Mi RAM | lim 1000m CPU / 1536Mi RAM
 #   envoy-ai-router:      req 100m CPU / 128Mi RAM | lim  500m CPU /  512Mi RAM
 apiVersion: v1

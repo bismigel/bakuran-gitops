@@ -1,0 +1,15 @@
+# Priority classes for the single-node malunggay-ai cluster (2026-12-27).
+#
+# kubelet ranks pods by priority when evicting under node memory pressure. The inference engine
+# pods and the vramsched scheduler are the reason this node exists, so they get the highest user
+# priority; preemptionPolicy: Never keeps the scheduler from evicting another pod to place one
+# (the inference ResourceQuota is the admission gate; this is only eviction ordering).
+# The web-research helpers use the negative `batch` class in ai-gateway/priority-classes.yaml.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: inference-critical
+value: 100000
+globalDefault: false
+preemptionPolicy: Never
+description: "Inference engines and the vramsched scheduler; highest user priority, never preempts."
