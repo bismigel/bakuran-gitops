@@ -200,8 +200,10 @@ spec:
               value: "ws://playwright.ai-gateway.svc.cluster.local:3000"
             - name: PLAYWRIGHT_TIMEOUT
               value: "30000"
+            # 2 concurrent Chromium pages, not 4: Playwright's 3Gi limit includes its 1Gi /dev/shm, and a
+            # burst of 4 contexts was the largest avoidable memory spike in ai-gateway (2026-12-27).
             - name: WEB_LOADER_CONCURRENT_REQUESTS
-              value: "4"
+              value: "2"
             - name: WEB_LOADER_TIMEOUT
               value: "30"
             - name: WEB_FETCH_MAX_CONTENT_LENGTH
