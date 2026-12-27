@@ -58,10 +58,15 @@ spec:
             periodSeconds: 10
             successThreshold: 1
             timeoutSeconds: 1
+          # Bounds required by the ai-gateway ResourceQuota (requests.memory 2Gi, limits.memory 9Gi).
+          # Measured ~792Mi under normal load; 1536Mi limit gives headroom across a config reload.
           resources:
             requests:
               cpu: 100m
               memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 1536Mi
           startupProbe:
             failureThreshold: 30
             httpGet:
