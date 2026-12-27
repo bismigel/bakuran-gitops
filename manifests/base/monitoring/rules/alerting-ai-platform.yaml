@@ -106,6 +106,48 @@ data:
             annotations:
               summary: "malunggay-ai /mnt/models exceeded 85% utilisation for 15m"
               runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaymodelsdiskfillingup"
+          - alert: VramschedDown
+            # The scheduler pod on malunggay-ai (.85) stops answering its ~30s metrics scrape.
+            # Without it no engine can be woken or evicted: chat fails with 503 even though LiteLLM
+            # itself is healthy. The scrape goes through the lab ingress (job vramsched).
+            expr: up{job="vramsched"} == 0
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "vramsched scheduler on malunggay-ai is unreachable (metrics scrape has failed for 5m)"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
+          - alert: VramschedModelStuckStarting
+            # A wake that never reaches Active (llama.cpp hang, image pull, quota rejection). The
+            # startup_timeout (5m) should fail the request; staying in Starting for 15m means the
+            # scheduler is wedged mid-transition and needs a look before it blocks the next switch.
+            expr: max by (model) (scheduler_model_state{job="vramsched",state="Starting"}) == 1
+            for: 15m
+            labels: { severity: warning }
+            annotations:
+              summary: "vramsched model {{ $labels.model }} has been Starting for 15m"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
+          - alert: LabEndpointDown
+            # Internal lab UI/API endpoints probed from the monitoring namespace through the .85
+            # ingress (blackbox-internal): Open WebUI /health, LiteLLM /health/liveliness and
+            # vramsched /healthz. A 5m failure means the ingress or that backend pod is down.
+            expr: probe_success{job="blackbox-internal"} == 0
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "lab endpoint {{ $labels.instance }} failed its HTTP probe for 5m"
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
+          - alert: MalunggayHostMemoryLow
+            # Real physical RAM pressure on the host (not the kubelet Allocatable accounting): under
+            # 8% MemAvailable (~2.5 GiB of 31.6) for 5m means the dev slice or pods are close to
+            # forcing zram swap/OOM; the 12 GiB dev slice is allowed to burst up to its MemoryMax.
+            expr: |
+              node_memory_MemAvailable_bytes{job="malunggay-node"}
+              / node_memory_MemTotal_bytes{job="malunggay-node"} < 0.08
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "malunggay-ai host MemAvailable under 8% for 5m (real RAM pressure, not Allocatable)")
+              runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
           - alert: LiteLLMUpstreamAuthOrModelError
             # Distinct from EasyShortlistLLMFallback and planned 503 lane-closed: catches upstream API key drift (401/403)
             # or renamed upstream model IDs (404) on any alias within minutes.

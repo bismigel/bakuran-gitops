@@ -145,3 +145,9 @@ group:
   - MalunggayLaneNotCompleting
   - MalunggayModelsDiskFillingUp
   - LiteLLMUpstreamAuthOrModelError
+  # Added 2026-12-27 with the vramsched scrape + internal lab probes: diagnosis is
+  # ~/.kube/malunggay-ai.yaml / ssh root@192.168.10.85 per runbook 29 (no single read-only command).
+  - VramschedDown
+  - VramschedModelStuckStarting
+  - LabEndpointDown
+  - MalunggayHostMemoryLow

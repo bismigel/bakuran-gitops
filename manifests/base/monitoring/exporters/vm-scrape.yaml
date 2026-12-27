@@ -356,6 +356,27 @@ data:
             target_label: instance
           - target_label: __address__
             replacement: blackbox-exporter.monitoring.svc:9115
+      # Internal lab endpoints on malunggay-ai (.85): reachable from the monitoring namespace
+      # (no egress policy there); TLS is the Let's Encrypt *.lab.bismigel.dev wildcard cert.
+      # Separate job from `blackbox` on purpose: the SLO recording rules in slo.yml aggregate
+      # probe_success over the whole job, and these hosts are LAN/NetBird-only, not the public edge.
+      - job_name: 'blackbox-internal'
+        metrics_path: /probe
+        scrape_interval: 30s
+        params:
+          module: [http_2xx]
+        static_configs:
+          - targets:
+              - https://chat.lab.bismigel.dev/health
+              - https://llm.lab.bismigel.dev/health/liveliness
+              - https://vramsched-malunggay.lab.bismigel.dev/healthz
+        relabel_configs:
+          - source_labels: [__address__]
+            target_label: __param_target
+          - source_labels: [__param_target]
+            target_label: instance
+          - target_label: __address__
+            replacement: blackbox-exporter.monitoring.svc:9115
       # malunggay-ai (.85) standalone AI host (Epic 20). Kept in its own jobs rather than
       # `node-exporter` so Bakuran's 3-node cluster queries and alerts never miscount .85
       # as a cluster member. Firewall on .85 admits .80-.82 only on :9100, :9400, :9401.
@@ -388,6 +409,14 @@ data:
               host: 'malunggay-ai'
       # Read-only vLLM `/metrics` proxy on .85:9401 (all other paths return 404; returns 200
       # with `vllm_scrape_proxy_upstream_up 0` when vLLM is scaled to 0 so TargetDown stays quiet).
+      # vramsched scheduler metrics on malunggay-ai (.85), exposed through its lab ingress
+      # (vramsched-malunggay.lab.bismigel.dev -> 192.168.10.85:443, LE wildcard cert).
+      # /metrics needs no auth (the admin routes do); VictoriaMetrics reaches .85 over the LAN.
+      - job_name: 'vramsched'
+        scheme: https
+        metrics_path: /metrics
+        static_configs:
+          - targets: ['vramsched-malunggay.lab.bismigel.dev:443']
       - job_name: 'vllm'
         static_configs:
           - targets: ['192.168.10.85:9401']
