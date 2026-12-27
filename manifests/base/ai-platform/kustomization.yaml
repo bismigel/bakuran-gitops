@@ -25,6 +25,7 @@ resources:
   - networkpolicy.yaml
   - lane-closed.yaml
   - models.yaml
+  - resource-quotas.yaml
 configMapGenerator:
   - name: vllm-sr-routing-policy
     namespace: inference
