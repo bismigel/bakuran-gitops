@@ -180,6 +180,34 @@ spec:
                 secretKeyRef:
                   name: litellm-secrets
                   key: LITELLM_MASTER_KEY
+            # Web research (2026-12-27): self-hosted SearXNG for search, a self-hosted Playwright server for JS-rendered pages
+            # (web-research.yaml). Private/loopback URLs stay blocked (ENABLE_RAG_LOCAL_WEB_FETCH is left at its default,
+            # False). BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL puts the fetched pages straight into the prompt: no RAG
+            # embedding model is configured here (RAG_EMBEDDING_MODEL is the stock sentence-transformers download).
+            - name: ENABLE_WEB_SEARCH
+              value: "True"
+            - name: WEB_SEARCH_ENGINE
+              value: "searxng"
+            - name: SEARXNG_QUERY_URL
+              value: "http://searxng.ai-gateway.svc.cluster.local:8080/search"
+            - name: WEB_SEARCH_RESULT_COUNT
+              value: "8"
+            - name: WEB_SEARCH_CONCURRENT_REQUESTS
+              value: "4"
+            - name: WEB_LOADER_ENGINE
+              value: "playwright"
+            - name: PLAYWRIGHT_WS_URL
+              value: "ws://playwright.ai-gateway.svc.cluster.local:3000"
+            - name: PLAYWRIGHT_TIMEOUT
+              value: "30000"
+            - name: WEB_LOADER_CONCURRENT_REQUESTS
+              value: "4"
+            - name: WEB_LOADER_TIMEOUT
+              value: "30"
+            - name: WEB_FETCH_MAX_CONTENT_LENGTH
+              value: "50000"
+            - name: BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL
+              value: "True"
             - name: SCARF_NO_ANALYTICS
               value: "True"
             - name: DO_NOT_TRACK
