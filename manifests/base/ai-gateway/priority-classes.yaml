@@ -1,0 +1,15 @@
+# Evictable priority class for the web-research helpers (SearXNG + Playwright).
+#
+# kubelet ranks pods by priority when it evicts under node memory pressure. A negative value puts
+# these pods BELOW unclassed pods (priority 0, which includes kube-system/ingress/metrics addons),
+# so they are evicted first; preemptionPolicy: Never means they can never preempt anything either.
+# (vramsched's k8s_pod driver does not support priorityClassName yet, so the inference engine pods
+# stay at the default 0; the inference ResourceQuota is what keeps the engine admitted.)
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: batch
+value: -100
+globalDefault: false
+preemptionPolicy: Never
+description: "Evictable bursty helpers (SearXNG, Playwright); evicted first under node memory pressure."

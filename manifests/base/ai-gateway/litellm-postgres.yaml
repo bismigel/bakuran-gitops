@@ -51,10 +51,14 @@ spec:
             periodSeconds: 5
             successThreshold: 1
             timeoutSeconds: 1
+          # Bounds required by the ai-gateway ResourceQuota (not previously limited; measured ~73Mi).
           resources:
             requests:
               cpu: 25m
               memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
           terminationMessagePath: /dev/termination-log
           terminationMessagePolicy: File
           volumeMounts:

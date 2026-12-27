@@ -28,3 +28,4 @@ spec:
     - { group: 'external-secrets.io', kind: ClusterSecretStore }
     - { group: 'cert-manager.io', kind: ClusterIssuer }
     - { group: '', kind: PersistentVolume }
+    - { group: 'scheduling.k8s.io', kind: PriorityClass }
