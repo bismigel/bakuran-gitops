@@ -1,0 +1,47 @@
+# Persist vramsched's mode state across scheduler pod restarts (2026-12-27).
+#
+# mode_state_file is /var/lib/vramsched/modes.json. It used to sit on an emptyDir, so every
+# vramsched pod restart lost the active mode option and fell back to the default (qwen) even
+# when the user had switched to glimmer - and auto-wake then tried to start the wrong engine.
+# A 64Mi local-nvme volume keeps it across restarts. Host directory
+# /mnt/models/vramsched-state is declared in bakuran-infra hosts/malunggay-ai/default.nix
+# (systemd.tmpfiles uid/gid 65532, the scheduler's runAsUser/runAsGroup).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: malunggay-vramsched-state
+spec:
+  capacity:
+    storage: 64Mi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-nvme
+  volumeMode: Filesystem
+  local:
+    path: /mnt/models/vramsched-state
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - malunggay-ai
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vramsched-state
+  namespace: inference
+  labels:
+    app: vramsched
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-nvme
+  volumeMode: Filesystem
+  volumeName: malunggay-vramsched-state
+  resources:
+    requests:
+      storage: 64Mi

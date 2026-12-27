@@ -10,7 +10,7 @@
 # is handed to whichever card the device plugin picks next - possibly the A4500 again after a gemma restart.
 # The two lanes share the 1660 Super by CDI pinning instead; VRAM budget is documented in ai-platform.md.
 #
-# Resource share on malunggay-ai (7000m CPU / 25.93 GiB RAM Allocatable after #106): the CPU share is no
+# Resource share on malunggay-ai (7000m CPU / 17.93 GiB RAM Allocatable): the CPU share is no
 # longer the point; the RAM limit rises because the models and the CUDA context live in host RAM too.
 apiVersion: apps/v1
 kind: Deployment

@@ -2,7 +2,7 @@
 # Serves BAAI/bge-small-en-v1.5 and BAAI/bge-reranker-v2-m3 on CPU during Step 4B, then flips to
 # GTX 1660 Super (`--device cuda`, upgrading embeddings to bge-m3) in Step 5.
 #
-# Resource share on malunggay-ai (7000m CPU / 25.93 GiB RAM Allocatable after #106):
+# Resource share on malunggay-ai (7000m CPU / 17.93 GiB RAM Allocatable):
 #   requests: 250m CPU (3.6%), 1536Mi RAM (5.9%) | limits: 1500m CPU, 4Gi RAM
 #   (bge-reranker-v2-m3 FP32 weights alone are ~2.27 GB; 2Gi OOMKilled during warmup)
 apiVersion: apps/v1
