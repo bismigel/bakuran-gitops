@@ -13,3 +13,5 @@ resources:
   - open-webui.yaml
   - web-research.yaml
   - lab-ingress.yaml
+  - resource-quotas.yaml
+  - priority-classes.yaml
