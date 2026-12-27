@@ -23,3 +23,18 @@ spec:
   hard:
     requests.memory: 16Gi
     limits.memory: 32Gi
+---
+# Fill missing memory requests/limits with small defaults so a future container cannot fail quota
+# admission silently; explicit values in the manifest still win.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: memory-defaults
+  namespace: inference
+spec:
+  limits:
+    - type: Container
+      default:
+        memory: 256Mi
+      defaultRequest:
+        memory: 64Mi
