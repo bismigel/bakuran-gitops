@@ -201,3 +201,8 @@ data:
         # the whole group to `local-a4500` (the A4500 qwen4 lane, same capability) so a dead `.86`
         # member never takes `local/auto` down. No entry needed in the healthy case.
         - local-pool: [local-a4500]
+        # 2026-12-27: a vramsched mode switch returns 503 mode_switching (Retry-After) while the new
+        # GPU model cold-loads (~40-60s). OpenWebUI calls `local-xtx` directly; without a fallback the
+        # request fails with ServiceUnavailableError during any xtx switch. Fall back to the healthy
+        # A4500 lane (local-a4500) for the same capability.
+        - local-xtx: [local-a4500]
