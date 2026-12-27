@@ -146,7 +146,7 @@ data:
             for: 5m
             labels: { severity: warning }
             annotations:
-              summary: "malunggay-ai host MemAvailable under 8% for 5m (real RAM pressure, not Allocatable)")
+              summary: "malunggay-ai host MemAvailable under 8% for 5m (real RAM pressure, not Allocatable)"
               runbook_url: "https://runbook.bismigel.dev/runbook/29-ai-platform-and-gpu/#malunggaygpuvramheadroomlow"
           - alert: LiteLLMUpstreamAuthOrModelError
             # Distinct from EasyShortlistLLMFallback and planned 503 lane-closed: catches upstream API key drift (401/403)
