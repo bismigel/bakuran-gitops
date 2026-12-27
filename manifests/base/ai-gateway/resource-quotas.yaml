@@ -1,0 +1,33 @@
+# Namespace memory partition for ai-gateway on malunggay-ai (node Allocatable 17.93 GiB; the
+# inference namespace keeps its own 16Gi quota in manifests/base/ai-platform/resource-quotas.yaml).
+#
+# requests.memory is the schedulable budget:
+#   LiteLLM 384Mi + Postgres 128Mi + Open WebUI 512Mi + SearXNG 192Mi + Playwright 256Mi = 1472Mi,
+#   under the 2Gi quota (leaves ~0.5Gi for a future small helper or bumped request).
+# limits.memory is an upper bound only (limits are burst caps, not bookings):
+#   LiteLLM 1536Mi + Postgres 512Mi + Open WebUI 2048Mi + SearXNG 768Mi + Playwright 3072Mi = 7936Mi,
+#   under the 9Gi quota.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: memory-partition
+  namespace: ai-gateway
+spec:
+  hard:
+    requests.memory: 2Gi
+    limits.memory: 9Gi
+---
+# Fill missing memory requests/limits with small defaults so a future container cannot silently fail
+# quota admission; explicit values in the manifest still win. (Same guard as inference.)
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: memory-defaults
+  namespace: ai-gateway
+spec:
+  limits:
+    - type: Container
+      default:
+        memory: 256Mi
+      defaultRequest:
+        memory: 64Mi
