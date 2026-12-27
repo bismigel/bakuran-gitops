@@ -149,11 +149,14 @@ data:
         # Its 12Gi request filled 96% of node Allocatable; Glimmer's 6Gi leaves ~6.7GiB free.
         # If the A4500 is ever switched back, the qwen model block is in git history (PR #504/#508).
         default: glimmer
-        # keep_warm: true exempts the active option from idle_ttl (vramsched KeepWarmEnabled), so the
-        # engine never unloaded and its request held the partition indefinitely. false lets the idle
-        # sweeper unload it after idle_ttl (15m); auto_wake still pre-warms on startup and an incoming
-        # request wakes it again (startup_timeout 5m).
-        keep_warm: false
+        # keep_warm: true keeps the active Glimmer engine resident (vramsched exempts the active mode
+        # option from idle_ttl). Since the A4500 is Glimmer-only (2026-12-27) the node has ~6.6 GiB of
+        # request headroom (requests ~11.7/18.4 GiB with Glimmer active), so paying the cold start on
+        # the first message after 15m idle is no longer worth it: a wake after an idle unload pulled
+        # the 2.1 GB image again (image GC had evicted it) and took 85s (measured 2026-12-27 18:15Z);
+        # warm requests complete in ~0.5s. Trade: ~18.5 GiB VRAM (1837 MiB free, above the 1024 MiB
+        # alert threshold) and ~4.8 GiB host RAM held; auto_wake still pre-warms on scheduler start.
+        keep_warm: true
         auto_wake: true
         options:
           glimmer: Muse-Glimmer-1.5-30B
