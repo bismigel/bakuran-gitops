@@ -112,10 +112,13 @@ spec:
               name: http
             - containerPort: 8081
               name: telemetry
+          # kube-state-metrics v2.21: /healthz is on the metrics port (8080), /readyz on the
+          # telemetry port (8081). Measured against the pod on 2026-12-27: 8080/readyz is 404 and
+          # 8081/healthz is 404; the Deployment sat 0/1 until the probes used the right ports.
           readinessProbe:
             httpGet:
               path: /readyz
-              port: http
+              port: telemetry
             periodSeconds: 10
             timeoutSeconds: 3
           livenessProbe:
