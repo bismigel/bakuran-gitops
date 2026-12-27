@@ -74,7 +74,7 @@ data:
         gpu: "0"
         vram_mb: 18700
         host_ram_mb: 13312
-        idle_ttl: 30m
+        idle_ttl: 15m
         startup_timeout: 5m
         shutdown_timeout: 20s
         health_path: /health
@@ -135,14 +135,18 @@ data:
           env:
             NVIDIA_VISIBLE_DEVICES: "0"
             NVIDIA_DRIVER_CAPABILITIES: "compute,utility"
+          # Memory partition (see resource-quotas.yaml). Qwen's host_ram_mb is 13312 and vramsched still
+          # enforces that from /proc/meminfo before waking it; the kube-scheduler request is accounting
+          # only. 12Gi keeps Qwen + steady inference + ai-gateway + web research inside the 17.93 GiB
+          # Allocatable; the 15Gi limit stays above the 13Gi expected host peak.
           resources:
             requests:
               cpu: "2"
-              memory: 13Gi
+              memory: 12Gi
               nvidia.com/gpu: "1"
             limits:
               cpu: "2"
-              memory: 18Gi
+              memory: 15Gi
               nvidia.com/gpu: "1"
           volume_mounts:
             - name: models
@@ -154,7 +158,7 @@ data:
         gpu: "0"
         vram_mb: 18500
         host_ram_mb: 8192
-        idle_ttl: 30m
+        idle_ttl: 15m
         startup_timeout: 5m
         shutdown_timeout: 20s
         health_path: /health
@@ -197,14 +201,16 @@ data:
           env:
             NVIDIA_VISIBLE_DEVICES: "0"
             NVIDIA_DRIVER_CAPABILITIES: "compute,utility"
+          # Memory partition (see resource-quotas.yaml). host_ram_mb is 8192 (vramsched enforces it);
+          # the measured working set is ~4.8Gi. 6Gi request / 12Gi limit books it in the 16Gi quota.
           resources:
             requests:
               cpu: "2"
-              memory: 8Gi
+              memory: 6Gi
               nvidia.com/gpu: "1"
             limits:
               cpu: "2"
-              memory: 16Gi
+              memory: 12Gi
               nvidia.com/gpu: "1"
           volume_mounts:
             - name: models
@@ -222,7 +228,11 @@ data:
       a4500:
         alias: local-a4500
         default: qwen
-        keep_warm: true
+        # keep_warm: true exempts the active option from idle_ttl (vramsched KeepWarmEnabled), so the
+        # engine never unloaded and its 12Gi/6Gi request held the partition indefinitely. false lets
+        # the idle sweeper unload it after idle_ttl; auto_wake still pre-warms on startup and an
+        # incoming request wakes it again (startup_timeout 5m).
+        keep_warm: false
         auto_wake: true
         options:
           qwen: qwen4-35b-a3b
