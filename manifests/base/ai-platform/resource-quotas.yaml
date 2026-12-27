@@ -7,10 +7,10 @@
 # Allocatable, so after an idle/option switch Qwen could stay Pending.
 #
 # Budget (requests are the real partition - kube-scheduler admits against them):
-#   inference steady: speaches 1Gi + infinity 1536Mi + vllm-semantic-router 512Mi + lane-closed
-#                     32Mi + vramsched 16Mi = ~3.05Gi
-#   one engine at a time: Qwen 12Gi request / 15Gi limit; Glimmer 6Gi request / 12Gi limit
-#   => peak requests ~3.05 + 12 = ~15.05Gi, under the 16Gi quota.
+#   inference steady: speaches 1Gi + infinity 1536Mi + vllm-semantic-router 512Mi + envoy 128Mi
+#                     + lane-closed 32Mi + vramsched 16Mi = ~3.17Gi
+#   engine (Glimmer only since 2026-12-27; Qwen removed): 6Gi request / 12Gi limit
+#   => peak requests ~3.17 + 6 = ~9.17Gi, under the 12Gi quota (~2.7Gi headroom).
 # Only requests.memory is quota'd: requests are what the kube-scheduler admits against. limits.memory
 # was dropped on 2026-12-27 because it deadlocked a routine speaches rollout: speaches keeps its
 # documented 10Gi limit (whisper-large-v3 CUDA context load OOMKilled at 6Gi, see speaches.yaml),
@@ -24,7 +24,7 @@ metadata:
   namespace: inference
 spec:
   hard:
-    requests.memory: 16Gi
+    requests.memory: 12Gi
 ---
 # Fill missing memory requests/limits with small defaults so a future container cannot fail quota
 # admission silently; explicit values in the manifest still win.

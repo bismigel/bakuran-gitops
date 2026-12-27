@@ -1,5 +1,6 @@
 # vramsched owns the A4500 (GPU 0) k8s_pod lifecycle and the local-a4500 mode alias.
-# Modes: qwen4-35b-a3b (default, keep_warm) and Muse-Glimmer-1.5-30B on the same A4500.
+# Mode a4500: Muse-Glimmer-1.5-30B only (qwen4-35b-a3b removed 2026-12-27 to keep node headroom;
+# its model block is in git history if the A4500 ever switches back).
 # Glimmer image is tag-pinned with image_pull_policy: IfNotPresent while the GHCR repo is
 # private (k3s containerd already has the tag locally); pin the GHCR digest once public.
 #
@@ -69,91 +70,6 @@ data:
       enabled: false
       central_only: false
     models:
-      - name: qwen4-35b-a3b
-        engine: k8s_pod
-        gpu: "0"
-        vram_mb: 18700
-        host_ram_mb: 13312
-        idle_ttl: 15m
-        startup_timeout: 5m
-        shutdown_timeout: 20s
-        health_path: /health
-        default_params:
-          temperature: 0.7
-          top_p: 0.8
-          chat_template_kwargs:
-            enable_thinking: false
-        warmup:
-          path: /completion
-          method: POST
-          timeout: 2m
-          body: '{"prompt":"warm up","n_predict":16,"temperature":0}'
-        k8s_pod:
-          namespace: inference
-          pod_name_prefix: vramsched-qwen4
-          priority_class_name: inference-critical
-          image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085
-          runtime_class: nvidia
-          container_port: 8000
-          adopt_running: true
-          command: ["/app/llama-server"]
-          args:
-            - "-m"
-            - "/models/gguf-qwen4-35b-a3b-iq3xxs/UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf"
-            - "-c"
-            - "253952"      # 2 slots x 126 976
-            - "-ngl"
-            - "99"
-            - "-np"
-            - "2"
-            - "-t"
-            - "8"
-            - "-fa"
-            - "on"
-            - "--temp"
-            - "0.7"
-            - "--top-p"
-            - "0.8"
-            - "--min-p"
-            - "0"
-            - "-ctk"
-            - "q4_0"
-            - "-ctv"
-            - "q4_0"
-            - "-b"
-            - "2048"
-            - "-ub"
-            - "512"
-            - "-ot"
-            - "per_layer_token_embd=CPU"
-            - "--jinja"
-            - "--host"
-            - "0.0.0.0"
-            - "--port"
-            - "8000"
-            - "-a"
-            - "qwen4-35b-a3b"
-          env:
-            NVIDIA_VISIBLE_DEVICES: "0"
-            NVIDIA_DRIVER_CAPABILITIES: "compute,utility"
-          # Memory partition (see resource-quotas.yaml). Qwen's host_ram_mb is 13312 and vramsched still
-          # enforces that from /proc/meminfo before waking it; the kube-scheduler request is accounting
-          # only. 12Gi keeps Qwen + steady inference + ai-gateway + web research inside the 17.93 GiB
-          # Allocatable; the 15Gi limit stays above the 13Gi expected host peak.
-          resources:
-            requests:
-              cpu: "2"
-              memory: 12Gi
-              nvidia.com/gpu: "1"
-            limits:
-              cpu: "2"
-              memory: 15Gi
-              nvidia.com/gpu: "1"
-          volume_mounts:
-            - name: models
-              pvc_name: models
-              mount_path: /models
-              read_only: true
       - name: Muse-Glimmer-1.5-30B
         engine: k8s_pod
         gpu: "0"
@@ -229,15 +145,17 @@ data:
     modes:
       a4500:
         alias: local-a4500
-        default: qwen
+        # Glimmer only (2026-12-27): qwen4-35b-a3b is removed from the A4500 mode/model list.
+        # Its 12Gi request filled 96% of node Allocatable; Glimmer's 6Gi leaves ~6.7GiB free.
+        # If the A4500 is ever switched back, the qwen model block is in git history (PR #504/#508).
+        default: glimmer
         # keep_warm: true exempts the active option from idle_ttl (vramsched KeepWarmEnabled), so the
-        # engine never unloaded and its 12Gi/6Gi request held the partition indefinitely. false lets
-        # the idle sweeper unload it after idle_ttl; auto_wake still pre-warms on startup and an
-        # incoming request wakes it again (startup_timeout 5m).
+        # engine never unloaded and its request held the partition indefinitely. false lets the idle
+        # sweeper unload it after idle_ttl (15m); auto_wake still pre-warms on startup and an incoming
+        # request wakes it again (startup_timeout 5m).
         keep_warm: false
         auto_wake: true
         options:
-          qwen: qwen4-35b-a3b
           glimmer: Muse-Glimmer-1.5-30B
 ---
 apiVersion: apps/v1
