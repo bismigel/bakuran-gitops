@@ -1,0 +1,25 @@
+# Memory partition for the single-node malunggay-ai cluster (2026-12-27).
+#
+# Node: 30.9 GiB RAM, but kubelet reserves system-reserved=12Gi (mirrors dev-herdr.slice MemoryMax in
+# bakuran-infra hosts/malunggay-ai/dev.nix) + kube-reserved=1Gi, leaving ~17.93 GiB Allocatable.
+# Before this quota every namespace shared that pool with no namespace budget; adding the Open WebUI
+# web-research pods (SearXNG 192Mi + Playwright 256Mi requests) pushed Qwen's request past
+# Allocatable, so after an idle/option switch Qwen could stay Pending.
+#
+# Budget (requests are the real partition - kube-scheduler admits against them):
+#   inference steady: speaches 1Gi + infinity 1536Mi + vllm-semantic-router 512Mi + lane-closed
+#                     32Mi + vramsched 16Mi = ~3.05Gi
+#   one engine at a time: Qwen 12Gi request / 15Gi limit; Glimmer 6Gi request / 12Gi limit
+#   => peak requests ~3.05 + 12 = ~15.05Gi, under the 16Gi quota.
+# The limits quota is a loose bound only: speaches keeps its documented 10Gi limit (whisper-large-v3
+# CUDA context load OOMKilled at 6Gi, see speaches.yaml) and infinity 4Gi (2Gi OOMKilled during
+# ranker warmup).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: memory-partition
+  namespace: inference
+spec:
+  hard:
+    requests.memory: 16Gi
+    limits.memory: 32Gi
