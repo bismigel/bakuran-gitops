@@ -90,6 +90,7 @@ spec:
       labels:
         app: searxng
     spec:
+      priorityClassName: batch   # evictable web-research class, see priority-classes.yaml
       automountServiceAccountToken: false
       enableServiceLinks: false
       nodeSelector:
@@ -187,6 +188,7 @@ spec:
       labels:
         app: playwright
     spec:
+      priorityClassName: batch   # evictable web-research class, see priority-classes.yaml
       automountServiceAccountToken: false
       enableServiceLinks: false
       nodeSelector:
