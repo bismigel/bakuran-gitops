@@ -54,6 +54,15 @@ spec:
               value: "1"
             - name: NVIDIA_DRIVER_CAPABILITIES
               value: compute,utility
+          # Required by the inference ResourceQuota: every container (init included) must declare
+          # requests and limits for memory, or pod admission is rejected.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
           volumeMounts:
             - name: models
               mountPath: /models
