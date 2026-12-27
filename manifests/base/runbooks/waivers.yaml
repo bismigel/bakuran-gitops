@@ -152,3 +152,7 @@ group:
   - LabEndpointDown
   - MalunggayHostMemoryLow
   - MalunggayPodPending
+  - MalunggayResearchPodNotReady
+  - MalunggayResearchProbeFailing
+  - MalunggayResearchProbeStale
+  - OpenWebUIBackupStale
