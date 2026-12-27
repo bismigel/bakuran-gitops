@@ -1,0 +1,177 @@
+# kube-state-metrics for the malunggay-ai (.85) standalone cluster (2026-12-27).
+#
+# The prod cluster runs its own kube-state-metrics; .85 had none, so quota/pod/deployment metrics
+# for ai-gateway and inference did not exist and a FailedCreate (the 2026-12-27 speaches quota
+# block) was visible only in kubectl events. This runs the same pinned image and RBAC shape in
+# namespace ai-gateway, and exposes /ksm-metrics through the existing .85 lab ingress hostname
+# (llm.lab.bismigel.dev, same wildcard ai-lab-tls certificate) so Bakuran's VictoriaMetrics can
+# scrape it without a new DNS name or certificate.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-state-metrics
+  namespace: ai-gateway
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ksm-malunggay
+rules:
+  - apiGroups: [""]
+    resources:
+      - endpoints
+      - limitranges
+      - namespaces
+      - nodes
+      - persistentvolumeclaims
+      - persistentvolumes
+      - pods
+      - replicationcontrollers
+      - resourcequotas
+      - services
+    verbs: ["list", "watch"]
+  - apiGroups: ["apps"]
+    resources:
+      - daemonsets
+      - deployments
+      - replicasets
+      - statefulsets
+    verbs: ["list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs", "jobs"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses", "volumeattachments"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["admissionregistration.k8s.io"]
+    resources: ["mutatingwebhookconfigurations", "validatingwebhookconfigurations"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["certificates.k8s.io"]
+    resources: ["certificatesigningrequests"]
+    verbs: ["list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ksm-malunggay
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ksm-malunggay
+subjects:
+  - kind: ServiceAccount
+    name: kube-state-metrics
+    namespace: ai-gateway
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-state-metrics
+  namespace: ai-gateway
+  labels:
+    app: kube-state-metrics
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kube-state-metrics
+  template:
+    metadata:
+      labels:
+        app: kube-state-metrics
+    spec:
+      serviceAccountName: kube-state-metrics
+      automountServiceAccountToken: true
+      nodeSelector:
+        kubernetes.io/hostname: malunggay-ai
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0@sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
+          imagePullPolicy: IfNotPresent
+          args:
+            - --resources=pods,deployments,replicasets,resourcequotas,limitranges,nodes,namespaces,persistentvolumes,persistentvolumeclaims,services,statefulsets,daemonsets,jobs,cronjobs
+          ports:
+            - containerPort: 8080
+              name: http
+            - containerPort: 8081
+              name: telemetry
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-state-metrics
+  namespace: ai-gateway
+  labels:
+    app: kube-state-metrics
+spec:
+  type: ClusterIP
+  selector:
+    app: kube-state-metrics
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# /ksm-metrics on the existing .85 lab hostname -> KSM's /metrics. Exact path so it never
+# shadows LiteLLM's / rule on the same host; wildcard ai-lab-tls already covers the host.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ksm-malunggay
+  namespace: ai-gateway
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /metrics
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - llm.lab.bismigel.dev
+      secretName: ai-lab-tls
+  rules:
+    - host: llm.lab.bismigel.dev
+      http:
+        paths:
+          - path: /ksm-metrics
+            pathType: Exact
+            backend:
+              service:
+                name: kube-state-metrics
+                port:
+                  number: 8080

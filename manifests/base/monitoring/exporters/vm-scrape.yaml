@@ -409,6 +409,13 @@ data:
               host: 'malunggay-ai'
       # Read-only vLLM `/metrics` proxy on .85:9401 (all other paths return 404; returns 200
       # with `vllm_scrape_proxy_upstream_up 0` when vLLM is scaled to 0 so TargetDown stays quiet).
+      # kube-state-metrics on malunggay-ai (.85): pod/deployment/quota state for ai-gateway and
+      # inference. Served at /ksm-metrics on the existing lab ingress host (rewrite -> /metrics).
+      - job_name: 'ksm-malunggay'
+        scheme: https
+        metrics_path: /ksm-metrics
+        static_configs:
+          - targets: ['llm.lab.bismigel.dev:443']
       # vramsched scheduler metrics on malunggay-ai (.85), exposed through its lab ingress
       # (vramsched-malunggay.lab.bismigel.dev -> 192.168.10.85:443, LE wildcard cert).
       # /metrics needs no auth (the admin routes do); VictoriaMetrics reaches .85 over the LAN.

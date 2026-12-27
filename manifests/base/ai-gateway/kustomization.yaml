@@ -15,3 +15,4 @@ resources:
   - lab-ingress.yaml
   - resource-quotas.yaml
   - priority-classes.yaml
+  - ksm-malunggay.yaml
