@@ -11,9 +11,12 @@
 #                     32Mi + vramsched 16Mi = ~3.05Gi
 #   one engine at a time: Qwen 12Gi request / 15Gi limit; Glimmer 6Gi request / 12Gi limit
 #   => peak requests ~3.05 + 12 = ~15.05Gi, under the 16Gi quota.
-# The limits quota is a loose bound only: speaches keeps its documented 10Gi limit (whisper-large-v3
-# CUDA context load OOMKilled at 6Gi, see speaches.yaml) and infinity 4Gi (2Gi OOMKilled during
-# ranker warmup).
+# Only requests.memory is quota'd: requests are what the kube-scheduler admits against. limits.memory
+# was dropped on 2026-12-27 because it deadlocked a routine speaches rollout: speaches keeps its
+# documented 10Gi limit (whisper-large-v3 CUDA context load OOMKilled at 6Gi, see speaches.yaml),
+# infinity keeps 4Gi (2Gi OOMKilled during ranker warmup), and the running Glimmer pod still carried
+# its old 16Gi limit - 22.3Gi used + 10Gi requested exceeded the 32Gi cap and the Deployment's new
+# pods were forbidden. Limits are burst caps, not bookings; each manifest bounds its own pod.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -22,7 +25,6 @@ metadata:
 spec:
   hard:
     requests.memory: 16Gi
-    limits.memory: 32Gi
 ---
 # Fill missing memory requests/limits with small defaults so a future container cannot fail quota
 # admission silently; explicit values in the manifest still win.
