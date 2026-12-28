@@ -173,7 +173,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: extproc
-          image: ghcr.io/vllm-project/semantic-router/extproc:latest@sha256:240d610dfe6c94dd3fb402b82765096bf7ed441f93680784f67d0afc05700a27
+          image: ghcr.io/vllm-project/semantic-router/extproc:latest@sha256:e8bfbd9efce68d6750d16de843f0c09648c92440b9929d6aded326f640b0f4ff
           args:
             - -gateway=extproc
             - -config=/app/config/config.yaml

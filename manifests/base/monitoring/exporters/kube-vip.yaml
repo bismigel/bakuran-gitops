@@ -78,7 +78,7 @@ spec:
         - operator: Exists
       containers:
         - name: kube-vip
-          image: ghcr.io/kube-vip/kube-vip:v1.3.2@sha256:50b25c001fe19628a932b42ec6f8ec31bb65a5e1811a723a57ceddbc5cd5aade
+          image: ghcr.io/kube-vip/kube-vip:v1.3.3@sha256:6ffacb684a7931640c402e41c027e3a45ec687df648eb3ade28943893248312f
           imagePullPolicy: IfNotPresent
           # v0.8.x: the control-plane manager command. Without it the binary prints
           # its help and exits 0, which looks like a Completed pod, not a crash.
@@ -167,7 +167,7 @@ spec:
         # guard can see whether kube-vip is alive; `comm` is matched (not cmdline) so
         # the guard cannot match its own arguments.
         - name: orphan-guard
-          image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+          image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
           command: ["/bin/sh", "-c"]
           args:
             - |

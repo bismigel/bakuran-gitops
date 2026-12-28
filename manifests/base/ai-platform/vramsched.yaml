@@ -256,7 +256,7 @@ spec:
         runAsGroup: 65532
       initContainers:
         - name: render-config
-          image: docker.io/library/busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+          image: docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
           command:
             - sh
             - -ec
@@ -283,7 +283,7 @@ spec:
               mountPath: /etc/vramsched
       containers:
         - name: scheduler
-          image: ghcr.io/bismigel/vramsched@sha256:ffc868cba01fb49cea6f1404c7da6e7a64c943ce86d5b2ecf07a364f0e775993
+          image: ghcr.io/bismigel/vramsched@sha256:7bfe49736d077f6c945b7f18bc634f8703da539d1eeede3f60562526e6fd0305
           imagePullPolicy: IfNotPresent
           args: ["serve", "--config", "/etc/vramsched/config.yaml"]
           envFrom:

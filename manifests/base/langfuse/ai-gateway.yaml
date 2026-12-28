@@ -60,7 +60,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: ai-gateway
-          image: docker.langfuse.com/langfuse/ai-gateway:4.101.0@sha256:28b4bb9cbcecbe5d1d48c3871fb8231e05824983fd6406183be6ed1c2cc05be7
+          image: docker.langfuse.com/langfuse/ai-gateway:4.106.0@sha256:a7c9c7853ef8c22cbdb41f49e561e575f7e8fc3d4293d2698fa2c3ad8de6166d
           imagePullPolicy: IfNotPresent
           env:
             - name: LANGFUSE_AI_GATEWAY_WEB_URL

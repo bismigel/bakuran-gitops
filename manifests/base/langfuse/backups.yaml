@@ -87,7 +87,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: backup
-              image: clickhouse/clickhouse-server:26.12-alpine@sha256:583fb1b23285eb7b2be76836b41b54155244540e53b1e40bd61d96c9845b894a
+              image: clickhouse/clickhouse-server:26.12-alpine@sha256:7aabfe537234c07264a0c02533ec5aa44c635bfcdb737e4437e7d544682ac08f
               env:
                 - name: CLICKHOUSE_PASSWORD
                   valueFrom: { secretKeyRef: { name: langfuse-app, key: CLICKHOUSE_PASSWORD } }
