@@ -37,10 +37,37 @@ data:
                         - name: ai_gateway
                           domains: ["*"]
                           routes:
+                            - match: { path: "/infinity/health" }
+                              route:
+                                cluster: infinity_upstream
+                                prefix_rewrite: "/health"
+                                timeout: 10s
+                              typed_per_filter_config:
+                                envoy.filters.http.ext_proc:
+                                  "@type": type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute
+                                  disabled: true
+                            - match: { path: "/infinity/v1/embeddings" }
+                              route:
+                                cluster: infinity_upstream
+                                prefix_rewrite: "/embeddings"
+                                timeout: 60s
+                              typed_per_filter_config:
+                                envoy.filters.http.ext_proc:
+                                  "@type": type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute
+                                  disabled: true
+                            - match: { path: "/infinity/v1/rerank" }
+                              route:
+                                cluster: infinity_upstream
+                                prefix_rewrite: "/rerank"
+                                timeout: 60s
+                              typed_per_filter_config:
+                                envoy.filters.http.ext_proc:
+                                  "@type": type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute
+                                  disabled: true
                             - match: { prefix: "/v1/" }
                               route:
-                                cluster: litellm_upstream
-                                timeout: 180s
+                                cluster: vramsched_upstream
+                                timeout: 240s
                             - match: { path: "/health" }
                               direct_response:
                                 status: 200
@@ -98,18 +125,30 @@ data:
                         socket_address:
                           address: vllm-semantic-router.inference.svc.cluster.local
                           port_value: 50051
-        - name: litellm_upstream
+        - name: vramsched_upstream
           type: STRICT_DNS
           lb_policy: ROUND_ROBIN
           load_assignment:
-            cluster_name: litellm_upstream
+            cluster_name: vramsched_upstream
             endpoints:
               - lb_endpoints:
                   - endpoint:
                       address:
                         socket_address:
-                          address: litellm.ai-gateway.svc.cluster.local
-                          port_value: 4000
+                          address: vramsched.inference.svc.cluster.local
+                          port_value: 8080
+        - name: infinity_upstream
+          type: STRICT_DNS
+          lb_policy: ROUND_ROBIN
+          load_assignment:
+            cluster_name: infinity_upstream
+            endpoints:
+              - lb_endpoints:
+                  - endpoint:
+                      address:
+                        socket_address:
+                          address: infinity.inference.svc.cluster.local
+                          port_value: 7997
 ---
 apiVersion: apps/v1
 kind: Deployment

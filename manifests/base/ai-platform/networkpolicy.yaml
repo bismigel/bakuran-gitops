@@ -69,6 +69,32 @@ spec:
           podSelector:
             matchLabels:
               app: litellm
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+        - podSelector:
+            matchLabels:
+              app: vramsched
       ports:
         - protocol: TCP
           port: 8899
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-vramsched-to-speaches
+  namespace: inference
+spec:
+  podSelector:
+    matchLabels:
+      app: speaches
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: vramsched
+      ports:
+        - protocol: TCP
+          port: 8000

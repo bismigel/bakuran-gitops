@@ -27,6 +27,36 @@ spec:
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
+  name: vela-gateway
+  namespace: inference
+spec:
+  parentRefs:
+    - name: ai-edge
+      namespace: envoy-gateway-system
+  hostnames:
+    - vramsched-malunggay.lab.bismigel.dev
+    - vramsched.lan
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auto/v1
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v1
+      timeouts:
+        request: 300s
+        backendRequest: 240s
+      backendRefs:
+        - name: envoy-ai-router
+          port: 8899
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
   name: open-webui-gateway
   namespace: ai-gateway
 spec:

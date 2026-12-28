@@ -148,6 +148,13 @@ spec:
             - { name: LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ACCESS_KEY_ID } } }
             - { name: LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_SECRET_ACCESS_KEY } } }
             - { name: LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT, valueFrom: { secretKeyRef: { name: langfuse-app, key: R2_ENDPOINT } } }
+            - { name: LANGFUSE_AI_GATEWAY_DEPLOYED, value: "true" }
+            - { name: LANGFUSE_AI_GATEWAY_PUBLIC_URL, value: "https://gateway.lab.bismigel.dev" }
+            - { name: LANGFUSE_AI_GATEWAY_SERVICE_KEY, valueFrom: { secretKeyRef: { name: langfuse-ai-gateway, key: SERVICE_KEY } } }
+            - { name: LANGFUSE_AI_GATEWAY_JWT_PRIVATE_KEY, valueFrom: { secretKeyRef: { name: langfuse-ai-gateway, key: JWT_PRIVATE_KEY } } }
+            - { name: LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST, value: "vramsched-malunggay.lab.bismigel.dev,llm.lab.bismigel.dev,malunggay-ai.internal,llm.lan" }
+            - { name: LANGFUSE_LLM_CONNECTION_WHITELISTED_IPS, value: "192.168.10.85" }
+            - { name: LANGFUSE_LLM_CONNECTION_ALLOWED_HOSTS, value: "vramsched-malunggay.lab.bismigel.dev,192.168.10.85,api.deepseek.com,openrouter.ai" }
           ports: [ { containerPort: 3000, name: http } ]
           resources:
             requests: { cpu: 250m, memory: 512Mi }

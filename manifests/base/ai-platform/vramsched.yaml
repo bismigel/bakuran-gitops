@@ -7,6 +7,25 @@
 # Managed by ArgoCD app `ai-platform` (prod cluster -> https://192.168.10.85:6443).
 # The `vramsched-auth` Secret (inference, key VRAMSCHED_ADMIN_TOKEN) is provisioned
 # outside Git and is referenced by envFrom; no secret value lives here.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: vramsched-otel-auth
+  namespace: inference
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: bitwarden }
+  target:
+    name: vramsched-otel-auth
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        LANGFUSE_AUTH_HEADER: 'Basic {{ printf "%s:%s" (index (.value | fromJson) "public-key") (index (.value | fromJson) "secret-key") | b64enc }}'
+  data:
+    - secretKey: value
+      remoteRef: { key: langfuse-project }
+---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -55,6 +74,9 @@ data:
     observability:
       service_name: vramsched
       metrics_path: /metrics
+      otlp_endpoint: "http://192.168.10.88:3000/api/public/otel/v1/traces"
+      otlp_headers:
+        Authorization: "__LANGFUSE_AUTH_HEADER__"
     telemetry:
       # The scheduler pod has no host nvidia-smi; GPU 0 exclusivity is enforced by
       # the k8s_pod nvidia.com/gpu: 1 resource request and the mode gate.
@@ -70,6 +92,48 @@ data:
       enabled: false
       central_only: false
     models:
+      - name: local-stt
+        engine: pinned
+        pinned: true
+        gpu: "1"
+        vram_mb: 0
+        idle_ttl: 30m
+        startup_timeout: 30s
+        shutdown_timeout: 10s
+        health_path: /health
+        endpoint: http://speaches.inference.svc.cluster.local:8000
+        upstream_model: whisper-1
+      - name: local-tts
+        engine: pinned
+        pinned: true
+        gpu: "1"
+        vram_mb: 0
+        idle_ttl: 30m
+        startup_timeout: 30s
+        shutdown_timeout: 10s
+        health_path: /health
+        endpoint: http://speaches.inference.svc.cluster.local:8000
+        upstream_model: speaches-ai/Kokoro-82M-v1.0-ONNX-fp16
+      - name: local/embed
+        engine: pinned
+        pinned: true
+        vram_mb: 0
+        idle_ttl: 30m
+        startup_timeout: 30s
+        shutdown_timeout: 10s
+        health_path: /health
+        endpoint: http://envoy-ai-router.inference.svc.cluster.local:8899/infinity
+        upstream_model: BAAI/bge-small-en-v1.5
+      - name: local/rerank
+        engine: pinned
+        pinned: true
+        vram_mb: 0
+        idle_ttl: 30m
+        startup_timeout: 30s
+        shutdown_timeout: 10s
+        health_path: /health
+        endpoint: http://envoy-ai-router.inference.svc.cluster.local:8899/infinity
+        upstream_model: BAAI/bge-reranker-v2-m3
       - name: Muse-Glimmer-1.5-30B
         engine: k8s_pod
         gpu: "0"
@@ -190,6 +254,33 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+      initContainers:
+        - name: render-config
+          image: docker.io/library/busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+          command:
+            - sh
+            - -ec
+            - |
+              awk '{gsub("__LANGFUSE_AUTH_HEADER__", ENVIRON["LANGFUSE_AUTH_HEADER"]); print}' \
+                /etc/vramsched-tmpl/config.yaml > /etc/vramsched/config.yaml
+          envFrom:
+            - secretRef:
+                name: vramsched-otel-auth
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: config-tmpl
+              mountPath: /etc/vramsched-tmpl
+              readOnly: true
+            - name: config
+              mountPath: /etc/vramsched
       containers:
         - name: scheduler
           image: ghcr.io/bismigel/vramsched@sha256:ffc868cba01fb49cea6f1404c7da6e7a64c943ce86d5b2ecf07a364f0e775993
@@ -231,9 +322,12 @@ spec:
             - name: tmp
               mountPath: /tmp
       volumes:
-        - name: config
+        - name: config-tmpl
           configMap:
             name: vramsched-config
+        - name: config
+          emptyDir:
+            sizeLimit: 1Mi
         - name: state
           persistentVolumeClaim:
             claimName: vramsched-state
@@ -281,6 +375,9 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: envoy-gateway-system
+        - podSelector:
+            matchLabels:
+              app: envoy-ai-router
         - ipBlock:
             cidr: 192.168.10.85/32
       ports:
