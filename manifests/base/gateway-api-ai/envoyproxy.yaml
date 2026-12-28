@@ -8,9 +8,9 @@ spec:
     type: Kubernetes
     kubernetes:
       envoyService:
-        # Phase 2A: ClusterIP avoids port 80/443 conflict with ingress-nginx during verification.
-        # Switch to LoadBalancer (k3s servicelb) once end-to-end checks pass.
-        type: ClusterIP
+        # Phase 2B cutover: LoadBalancer uses k3s servicelb on 192.168.10.85:80/443
+        # once ingress-nginx-controller on .85 is scaled to 0.
+        type: LoadBalancer
       envoyDeployment:
         replicas: 1
         container:

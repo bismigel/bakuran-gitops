@@ -62,8 +62,14 @@ spec:
   rules:
     - matches:
         - path:
-            type: PathPrefix
+            type: Exact
             value: /ksm-metrics
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /metrics
       backendRefs:
         - name: kube-state-metrics
           port: 8080
