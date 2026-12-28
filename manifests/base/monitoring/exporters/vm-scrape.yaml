@@ -368,7 +368,7 @@ data:
         static_configs:
           - targets:
               - https://chat.lab.bismigel.dev/health
-              - https://llm.lab.bismigel.dev/health/liveliness
+              - https://llm.lab.bismigel.dev/health
               - https://vramsched-malunggay.lab.bismigel.dev/healthz
         relabel_configs:
           - source_labels: [__address__]
@@ -389,21 +389,6 @@ data:
       - job_name: 'malunggay-dcgm'
         static_configs:
           - targets: ['192.168.10.85:9400']
-            labels:
-              instance: 'malunggay-ai'
-              host: 'malunggay-ai'
-      # LiteLLM proxy on malunggay-ai (.85) reached over the existing HTTPS front door
-      # (`llm.ai.svc.cluster.local:443`) using the ESO-synced bearer token and local Root CA.
-      # Trailing slash is required: FastAPI responds 307 to plain `http://...:443/metrics/`
-      # without it, which nginx rejects with 400 (measured 2026-12-01).
-      - job_name: 'litellm'
-        scheme: https
-        metrics_path: /metrics/
-        bearer_token_file: /etc/prometheus/litellm-token/token
-        tls_config:
-          ca_file: /etc/prometheus/ai-ca/ca.crt
-        static_configs:
-          - targets: ['llm.ai.svc.cluster.local:443']
             labels:
               instance: 'malunggay-ai'
               host: 'malunggay-ai'

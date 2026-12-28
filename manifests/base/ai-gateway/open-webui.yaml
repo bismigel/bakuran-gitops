@@ -139,34 +139,34 @@ spec:
             - name: ENABLE_OPENAI_API
               value: "True"
             - name: OPENAI_API_BASE_URL
-              value: "http://litellm.ai-gateway.svc.cluster.local:4000/v1"
+              value: "https://llm.lab.bismigel.dev/v1"
             - name: OPENAI_API_BASE_URLS
-              value: "http://litellm.ai-gateway.svc.cluster.local:4000/v1"
+              value: "https://llm.lab.bismigel.dev/v1"
             - name: OPENAI_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: litellm-secrets
-                  key: LITELLM_MASTER_KEY
+                  name: langfuse-gateway-client
+                  key: GATEWAY_API_KEY
             - name: OPENAI_API_KEYS
               valueFrom:
                 secretKeyRef:
-                  name: litellm-secrets
-                  key: LITELLM_MASTER_KEY
+                  name: langfuse-gateway-client
+                  key: GATEWAY_API_KEY
             - name: ENABLE_OLLAMA_API
               value: "False"
-            # Voice input: OpenAI-compatible STT -> LiteLLM local-stt -> speaches whisper-large-v3.
+            # Voice input: OpenAI-compatible STT -> vramsched direct /v1/audio -> speaches whisper-large-v3.
             - name: AUDIO_STT_ENGINE
               value: "openai"
             - name: AUDIO_STT_MODEL
               value: "local-stt"
             - name: AUDIO_STT_OPENAI_API_BASE_URL
-              value: "http://litellm.ai-gateway.svc.cluster.local:4000/v1"
+              value: "http://vramsched.inference.svc.cluster.local:8080/v1"
             - name: AUDIO_STT_OPENAI_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: litellm-secrets
-                  key: LITELLM_MASTER_KEY
-            # Voice output: OpenAI-compatible TTS -> LiteLLM local-tts -> speaches Kokoro-82M.
+                  name: langfuse-gateway-client
+                  key: GATEWAY_API_KEY
+            # Voice output: OpenAI-compatible TTS -> vramsched direct /v1/audio -> speaches Kokoro-82M.
             - name: AUDIO_TTS_ENGINE
               value: "openai"
             - name: AUDIO_TTS_MODEL
@@ -174,12 +174,12 @@ spec:
             - name: AUDIO_TTS_VOICE
               value: "af_heart"
             - name: AUDIO_TTS_OPENAI_API_BASE_URL
-              value: "http://litellm.ai-gateway.svc.cluster.local:4000/v1"
+              value: "http://vramsched.inference.svc.cluster.local:8080/v1"
             - name: AUDIO_TTS_OPENAI_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: litellm-secrets
-                  key: LITELLM_MASTER_KEY
+                  name: langfuse-gateway-client
+                  key: GATEWAY_API_KEY
             # Web research (2026-12-27): self-hosted SearXNG for search, a self-hosted Playwright server for JS-rendered pages
             # (web-research.yaml). Private/loopback URLs stay blocked (ENABLE_RAG_LOCAL_WEB_FETCH is left at its default,
             # False). BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL puts the fetched pages straight into the prompt: no RAG
