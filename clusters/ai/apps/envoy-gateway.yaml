@@ -40,6 +40,30 @@ spec:
             extensionApis:
               enableBackend: true
               enableEnvoyPatchPolicy: true
+            extensionManager:
+              backendResources:
+                - group: inference.networking.k8s.io
+                  kind: InferencePool
+                  version: v1
+              hooks:
+                xdsTranslator:
+                  translation:
+                    listener:
+                      includeAll: true
+                    route:
+                      includeAll: true
+                    cluster:
+                      includeAll: true
+                    secret:
+                      includeAll: true
+                  post:
+                    - Translation
+                    - Cluster
+                    - Route
+              service:
+                fqdn:
+                  hostname: ai-gateway-controller.envoy-ai-gateway-system.svc.cluster.local
+                  port: 1063
   destination:
     server: https://192.168.10.85:6443
     namespace: envoy-gateway-system

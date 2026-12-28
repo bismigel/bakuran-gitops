@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ai-envoy-ai-gateway-crds
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: ai
+  source:
+    repoURL: docker.io/envoyproxy
+    chart: ai-gateway-crds-helm
+    targetRevision: v1.3.0
+    helm:
+      releaseName: ai-gateway-crds
+  destination:
+    server: https://192.168.10.85:6443
+    namespace: envoy-ai-gateway-system
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
