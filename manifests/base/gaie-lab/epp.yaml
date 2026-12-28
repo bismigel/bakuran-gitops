@@ -57,26 +57,6 @@ roleRef:
   name: gaie-lab-epp-auth-reviewer
 ---
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: gaie-lab-epp-plugins
-  namespace: gaie-lab
-data:
-  default-plugins.yaml: |
-    apiVersion: llm-d.ai/v1alpha1
-    kind: EndpointPickerConfig
-    plugins:
-      - type: queue-scorer
-      - type: kv-cache-utilization-scorer
-      - type: prefix-cache-scorer
-    schedulingProfiles:
-      - name: default
-        plugins:
-          - pluginRef: queue-scorer
-          - pluginRef: kv-cache-utilization-scorer
-          - pluginRef: prefix-cache-scorer
----
-apiVersion: v1
 kind: Service
 metadata:
   name: gaie-lab-epp
@@ -131,8 +111,7 @@ spec:
             - "9002"
             - --grpc-health-port
             - "9003"
-            - --config-file
-            - /config/default-plugins.yaml
+            - --tracing=false
           ports:
             - name: grpc
               containerPort: 9002
@@ -152,9 +131,6 @@ spec:
               service: inference-extension
             initialDelaySeconds: 5
             periodSeconds: 10
-          volumeMounts:
-            - name: plugins-config-volume
-              mountPath: /config
           resources:
             requests:
               cpu: 25m
@@ -162,7 +138,3 @@ spec:
             limits:
               cpu: 250m
               memory: 256Mi
-      volumes:
-        - name: plugins-config-volume
-          configMap:
-            name: gaie-lab-epp-plugins
