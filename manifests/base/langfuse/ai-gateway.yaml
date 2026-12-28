@@ -83,13 +83,13 @@ spec:
               value: "600"
             - name: LANGFUSE_AI_GATEWAY_CONNECTION_DRAIN_TIMEOUT_SECONDS
               value: "45"
-            # Explicit LAN/lab SSRF allowlist so the gateway can call vramsched on .85.
+            # Explicit LAN/lab SSRF allowlist so the gateway can call vramsched on .85 and .86.
             - name: LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST
               value: "vramsched-malunggay.lab.bismigel.dev,llm.lab.bismigel.dev,malunggay-ai.internal,llm.lan"
             - name: LANGFUSE_LLM_CONNECTION_WHITELISTED_IPS
-              value: "192.168.10.85"
+              value: "192.168.10.85,192.168.10.86"
             - name: LANGFUSE_LLM_CONNECTION_ALLOWED_HOSTS
-              value: "vramsched-malunggay.lab.bismigel.dev,192.168.10.85,api.deepseek.com,openrouter.ai"
+              value: "vramsched-malunggay.lab.bismigel.dev,192.168.10.85,192.168.10.86,api.deepseek.com,openrouter.ai"
           ports:
             - name: http
               containerPort: 3031
