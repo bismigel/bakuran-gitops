@@ -54,6 +54,7 @@ spec:
     - https://victoriametrics.github.io/helm-charts   # lab-metrics experiment
     # kagent is published as OCI charts, which ArgoCD matches by exact repoURL
     - ghcr.io/kagent-dev/kagent/helm
+    - docker.io/envoyproxy
   # The `staging` namespace left this list on 2026-10-30 together with the
   # status-api-staging Application. That Application deployed a *staging*
   # overlay into *production* - a leftover from before the per-cluster roots -
@@ -112,6 +113,7 @@ spec:
     - {server: https://kubernetes.default.svc, namespace: easyshortlist}
     # Artifact Server (2026-11-25): self-hosted immutable artifacts + agent review loop.
     - {server: https://kubernetes.default.svc, namespace: artifact-server}
+    - {server: https://kubernetes.default.svc, namespace: envoy-gateway-system}
     # kube-public / kube-node-lease are never targeted by an app; deliberately absent.
   # Derived from ArgoCD's own resource trees (every Application's
   # status.resources entry with an empty namespace), not from memory:
@@ -140,3 +142,4 @@ spec:
     - {group: 'rbac.authorization.k8s.io', kind: 'ClusterRole'}
     - {group: 'rbac.authorization.k8s.io', kind: 'ClusterRoleBinding'}
     - {group: 'scheduling.k8s.io', kind: 'PriorityClass'}
+    - {group: 'gateway.networking.k8s.io', kind: 'GatewayClass'}

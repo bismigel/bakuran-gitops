@@ -1,0 +1,96 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ai-edge
+  namespace: envoy-gateway-system
+spec:
+  gatewayClassName: envoy-gateway
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: ai-edge-proxy
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-lab
+      protocol: HTTPS
+      port: 443
+      hostname: "*.lab.bismigel.dev"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: ai-gateway-lab-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-vramsched-lan
+      protocol: HTTPS
+      port: 443
+      hostname: "vramsched.lan"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: ai-gateway-internal-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-chat-lan
+      protocol: HTTPS
+      port: 443
+      hostname: "chat.lan"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: ai-gateway-internal-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-llm-lan
+      protocol: HTTPS
+      port: 443
+      hostname: "llm.lan"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: ai-gateway-internal-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-llm-internal
+      protocol: HTTPS
+      port: 443
+      hostname: "malunggay-ai.internal"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: ai-gateway-internal-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-llm-svc
+      protocol: HTTPS
+      port: 443
+      hostname: "llm.ai.svc"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: ai-gateway-internal-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-llm-svc-local
+      protocol: HTTPS
+      port: 443
+      hostname: "llm.ai.svc.cluster.local"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: ai-gateway-internal-tls
+      allowedRoutes:
+        namespaces:
+          from: All

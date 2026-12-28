@@ -1,0 +1,96 @@
+# HTTPRoutes for malunggay-ai services behind Gateway ai-edge.
+# Long-wake SSE safety: vramsched routes use >=180s backendRequest timeout (240s) and 300s request timeout.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vramsched-gateway
+  namespace: inference
+spec:
+  parentRefs:
+    - name: ai-edge
+      namespace: envoy-gateway-system
+  hostnames:
+    - vramsched-malunggay.lab.bismigel.dev
+    - vramsched.lan
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: 300s
+        backendRequest: 240s
+      backendRefs:
+        - name: vramsched
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: open-webui-gateway
+  namespace: ai-gateway
+spec:
+  parentRefs:
+    - name: ai-edge
+      namespace: envoy-gateway-system
+  hostnames:
+    - chat.lab.bismigel.dev
+    - chat.lan
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: 300s
+        backendRequest: 240s
+      backendRefs:
+        - name: open-webui
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ksm-malunggay-gateway
+  namespace: ai-gateway
+spec:
+  parentRefs:
+    - name: ai-edge
+      namespace: envoy-gateway-system
+  hostnames:
+    - llm.lab.bismigel.dev
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /ksm-metrics
+      backendRefs:
+        - name: kube-state-metrics
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: litellm-transition-gateway
+  namespace: ai-gateway
+spec:
+  parentRefs:
+    - name: ai-edge
+      namespace: envoy-gateway-system
+  hostnames:
+    - llm.lab.bismigel.dev
+    - llm.lan
+    - llm.ai.svc
+    - llm.ai.svc.cluster.local
+    - malunggay-ai.internal
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: 300s
+        backendRequest: 240s
+      backendRefs:
+        - name: litellm
+          port: 4000
