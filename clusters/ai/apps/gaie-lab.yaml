@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ai-gaie-lab
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: ai
+  source:
+    repoURL: https://github.com/bismigel/bakuran-gitops.git
+    targetRevision: main
+    path: manifests/base/gaie-lab
+  destination:
+    server: https://192.168.10.85:6443
+    namespace: gaie-lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

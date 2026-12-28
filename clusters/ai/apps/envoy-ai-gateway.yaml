@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ai-envoy-ai-gateway
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: ai
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jsonPointers:
+        - /webhooks/0/clientConfig/caBundle
+  source:
+    repoURL: docker.io/envoyproxy
+    chart: ai-gateway-helm
+    targetRevision: v1.3.0
+    helm:
+      releaseName: ai-gateway
+      values: |
+        controller:
+          nameOverride: ai-gateway-controller
+          image:
+            repository: docker.io/envoyproxy/ai-gateway-controller
+            tag: v1.3.0@sha256:10849676ab2b9015d456a30ec4c56e3b974f601116714adf63a5a45fe80564a0
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+        extProc:
+          image:
+            repository: docker.io/envoyproxy/ai-gateway-extproc
+            tag: v1.3.0@sha256:6df5c4eb99ede8a6e6f774bb2af543bf18dd7f557c222c1c0001f2d3cf30d8fe
+  destination:
+    server: https://192.168.10.85:6443
+    namespace: envoy-ai-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

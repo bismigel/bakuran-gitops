@@ -1,0 +1,41 @@
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: gaie-lab-pool
+  namespace: gaie-lab
+spec:
+  targetPorts:
+    - number: 8000
+  selector:
+    matchLabels:
+      app: sim-vllm
+  endpointPickerRef:
+    name: gaie-lab-epp
+    kind: Service
+    port:
+      number: 9002
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gaie-lab-route
+  namespace: gaie-lab
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: gaie-lab-gateway
+      namespace: gaie-lab
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: gaie-lab-pool
+          namespace: gaie-lab
+          weight: 1
+      timeouts:
+        request: 60s
