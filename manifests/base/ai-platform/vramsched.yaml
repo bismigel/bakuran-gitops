@@ -151,7 +151,7 @@ data:
           namespace: inference
           pod_name_prefix: vramsched-glimmer
           priority_class_name: inference-critical
-          image: ghcr.io/bismigel/basalt-ampere:glimmer-20261225
+          image: ghcr.io/bismigel/basalt-ampere:glimmer-20261225@sha256:32119003d345f370e3a5ff909387989c5f0fe46d1d2cb05537b79673c8498946
           image_pull_policy: IfNotPresent
           runtime_class: nvidia
           container_port: 8000
