@@ -104,11 +104,12 @@ spec:
         - name: kube-state-metrics
           port: 8080
 ---
+# Voice (/v1/audio/*) stays pointed directly at vramsched on all local AI edge hostnames.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: litellm-transition-gateway
-  namespace: ai-gateway
+  name: vramsched-audio-gateway
+  namespace: inference
 spec:
   parentRefs:
     - name: ai-edge
@@ -123,10 +124,112 @@ spec:
     - matches:
         - path:
             type: PathPrefix
+            value: /v1/audio
+      timeouts:
+        request: 300s
+        backendRequest: 240s
+      backendRefs:
+        - name: vramsched
+          port: 8080
+---
+# Private internal host used by prod workloads (`easyshortlist`) stays compatible with bare
+# `local-a4500` and routes directly to vramsched (which exports OTel spans to Langfuse).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: malunggay-internal-vramsched
+  namespace: inference
+spec:
+  parentRefs:
+    - name: ai-edge
+      namespace: envoy-gateway-system
+  hostnames:
+    - malunggay-ai.internal
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
             value: /
       timeouts:
         request: 300s
         backendRequest: 240s
       backendRefs:
-        - name: litellm
-          port: 4000
+        - name: vramsched
+          port: 8080
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: langfuse-ai-gateway
+  namespace: ai-gateway
+spec:
+  endpoints:
+    - ip:
+        address: 192.168.10.90
+        port: 443
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: langfuse-ai-gateway-tls
+  namespace: ai-gateway
+spec:
+  targetRefs:
+    - group: gateway.envoyproxy.io
+      kind: Backend
+      name: langfuse-ai-gateway
+  validation:
+    hostname: gateway.lab.bismigel.dev
+    wellKnownCACertificates: System
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: llm-gateway
+  namespace: ai-gateway
+spec:
+  parentRefs:
+    - name: ai-edge
+      namespace: envoy-gateway-system
+  hostnames:
+    - llm.lab.bismigel.dev
+    - llm.lan
+    - llm.ai.svc
+    - llm.ai.svc.cluster.local
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /health
+        - path:
+            type: Exact
+            value: /health/liveliness
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            hostname: gateway.lab.bismigel.dev
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /health
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: langfuse-ai-gateway
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            hostname: gateway.lab.bismigel.dev
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /openai/v1
+      timeouts:
+        request: 300s
+        backendRequest: 240s
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: langfuse-ai-gateway
