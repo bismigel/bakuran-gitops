@@ -134,7 +134,7 @@ data:
             redirect_uris:
               - https://artifact.lab.bismigel.dev/auth/callback
             scopes: [openid, profile, email, groups]
-            token_endpoint_auth_method: client_secret_basic
+            token_endpoint_auth_method: client_secret_post
           - client_id: forgejo
             client_name: Forgejo
             client_secret: '{{ secret "/secrets/oidc-hash-forgejo" }}'
