@@ -179,7 +179,8 @@ data:
               description: "Check the timer on the hosts (systemctl list-timers cni-stray-sweep) and that /var/lib/node-exporter/textfile/stray-cni.prom exists and is world-readable."
               runbook_url: "https://runbook.bismigel.dev/runbook/27-egress-edge-and-the-monitors/#straycnimetricsmissing"
           - alert: MediaPoolCritical
-            expr: (1 - node_filesystem_avail_bytes{mountpoint="/mnt/media"} / node_filesystem_size_bytes{mountpoint="/mnt/media"}) * 100 > 92
+            # Match MediaPoolDaysToFull: only the NFS export owner (.82), not the client (.81).
+            expr: (1 - node_filesystem_avail_bytes{mountpoint="/mnt/media", instance="192.168.10.82:9100"} / node_filesystem_size_bytes{mountpoint="/mnt/media", instance="192.168.10.82:9100"}) * 100 > 92
             for: 15m
             labels: { severity: critical }
             annotations:
