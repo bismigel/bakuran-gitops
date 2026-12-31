@@ -26,16 +26,28 @@ data:
         icon: mdi-image-multiple
         style: row
         columns: 2
+      Reading:
+        icon: mdi-book-open-page-variant
+        style: row
+        columns: 3
+      AI & Apps:
+        icon: mdi-robot
+        style: row
+        columns: 4
       Infrastructure:
         icon: mdi-server
         style: row
-        columns: 3
+        columns: 4
   services.yaml: |
     - Admin:
         - ArgoCD:
             href: https://argocd.lab.bismigel.dev
             description: GitOps / cluster apps
             icon: argocd
+        - Argo Workflows:
+            href: https://argo.lab.bismigel.dev
+            description: Cluster workflows
+            icon: argo-cd
         - Grafana:
             href: https://grafana.lab.bismigel.dev
             description: Dashboards (incl. Homelab Power)
@@ -95,25 +107,7 @@ data:
             href: https://audiobookshelf.lab.bismigel.dev
             description: Audiobooks + podcasts (/mnt/media/audiobooks)
             icon: audiobookshelf
-    - Infrastructure:
-        - Kubernetes API:
-            href: https://192.168.10.82:6443
-            description: k3s API server
-            icon: kubernetes
-        - Homepage:
-            href: https://homepage.lab.bismigel.dev
-            description: This dashboard
-        - Status:
-            href: https://status.bismigel.dev
-            description: Public status page
-        - Forgejo:
-            href: https://git.lab.bismigel.dev
-            description: Local mirror of the GitHub repos
-            icon: forgejo
-        - Authelia SSO:
-            href: https://auth.lab.bismigel.dev
-            description: Unified SSO & Passkeys
-            icon: authelia
+    - AI & Apps:
         - AI Chat (Open WebUI):
             href: https://chat.lab.bismigel.dev
             description: Local LLM chat + voice (malunggay-ai)
@@ -122,10 +116,57 @@ data:
             href: https://langfuse.lab.bismigel.dev
             description: LLM traces & evals
             icon: langfuse
+        - vramsched:
+            href: https://vramsched-malunggay.lab.bismigel.dev/ui
+            description: Malunggay GPU scheduler & modes
+            icon: nvidia
         - Artifact Server:
             href: https://artifact.lab.bismigel.dev
             description: Review artifacts
             icon: mdi-file-document-outline
+        - Jiffley Realms:
+            href: https://realms.jiffley.com
+            description: Jiffley Realms game
+            icon: mdi-sword-cross
+        - EasyShortlist:
+            href: https://shortlist.jiffley.com
+            description: Resume shortlisting
+            icon: mdi-account-search
+        - Jiffley Labs:
+            href: https://jiffley.com
+            description: Jiffley Labs site
+            icon: mdi-domain
+    - Infrastructure:
+        - Kubernetes API:
+            href: https://192.168.10.82:6443
+            description: k3s API server
+            icon: kubernetes
+        - OPNsense:
+            href: https://192.168.10.1
+            description: Router, firewall & Unbound DNS
+            icon: opnsense
+        - Homepage:
+            href: https://homepage.lab.bismigel.dev
+            description: This dashboard
+        - Status:
+            href: https://status.bismigel.dev
+            description: Public status page
+        - Forgejo:
+            href: https://git.lab.bismigel.dev
+            description: Source-of-truth Git forge
+            icon: forgejo
+        - Authelia SSO:
+            href: https://auth.lab.bismigel.dev
+            description: Unified SSO & Passkeys
+            icon: authelia
+        - Vaultwarden:
+            href: https://vault.lab.bismigel.dev
+            description: Password vault
+            icon: vaultwarden
+        - Runbook:
+            href: https://runbook.lab.bismigel.dev
+            description: Homelab runbooks
+            icon: mdi-book-open-variant
   kubernetes.yaml: |
     mode: cluster
     ingress: true
@@ -150,40 +191,52 @@ data:
           dateStyle: long
   bookmarks.yaml: |
     - Repos:
-        - Forgejo (local mirror):
+        - Forgejo:
             - abbr: FJ
-              href: https://git.bismigel.dev
+              href: https://git.lab.bismigel.dev
+        - homelab-context:
+            - abbr: HC
+              href: https://git.lab.bismigel.dev/bismigel/homelab-context
         - bakuran-gitops:
             - abbr: BG
-              href: https://github.com/bismigel/bakuran-gitops
+              href: https://git.lab.bismigel.dev/bismigel/bakuran-gitops
         - bakuran-infra:
             - abbr: BI
-              href: https://github.com/bismigel/bakuran-infra
-        - media-mcp:
-            - abbr: MM
-              href: https://github.com/bismigel/media-mcp
+              href: https://git.lab.bismigel.dev/bismigel/bakuran-infra
+        - ai-harness:
+            - abbr: AH
+              href: https://git.lab.bismigel.dev/bismigel/ai-harness
+        - easyshortlist:
+            - abbr: ES
+              href: https://git.lab.bismigel.dev/bismigel/easyshortlist
         - bismigel-site:
             - abbr: BS
-              href: https://github.com/bismigel/bismigel-site
-        - homelab-app-template:
-            - abbr: HT
-              href: https://github.com/bismigel/homelab-app-template
-        - nixos-k3s reference:
-            - abbr: NK
-              href: https://github.com/niki-on-github/nixos-k3s
+              href: https://git.lab.bismigel.dev/bismigel/bismigel-site
+        - orchestra:
+            - abbr: OR
+              href: https://github.com/bismigel/orchestra
+        - vramsched:
+            - abbr: VS
+              href: https://github.com/bismigel/vramsched
     - Services:
-        - Jellyfin (from outside the LAN):
+        - Jellyfin (public):
             - abbr: JF
               href: https://jellyfin.bismigel.dev
-        - Cloudflare Zero Trust:
-            - abbr: CF
-              href: https://one.dash.cloudflare.com
-        - ArgoCD:
+        - ArgoCD (public):
             - abbr: AR
               href: https://argocd.bismigel.dev
+        - Forgejo (public):
+            - abbr: FJ
+              href: https://git.bismigel.dev
+        - Artifact Server (public):
+            - abbr: AF
+              href: https://artifact.bismigel.dev
         - Cloudflare:
             - abbr: CF
               href: https://dash.cloudflare.com/c13ab6fbc2a53cfe719bca75fdc825c2
+        - Cloudflare Zero Trust:
+            - abbr: ZT
+              href: https://one.dash.cloudflare.com
         - R2:
             - abbr: R2
               href: https://dash.cloudflare.com/c13ab6fbc2a53cfe719bca75fdc825c2/r2
