@@ -129,7 +129,7 @@ data:
             client_name: Artifact Server
             client_secret: '{{ secret "/secrets/oidc-hash-artifact-server" }}'
             public: false
-            authorization_policy: two_factor
+            authorization_policy: one_factor
             claims_policy: bakuran_id_token
             redirect_uris:
               - https://artifact.lab.bismigel.dev/auth/callback
