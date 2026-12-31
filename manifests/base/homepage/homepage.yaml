@@ -108,6 +108,10 @@ data:
             description: Audiobooks + podcasts (/mnt/media/audiobooks)
             icon: audiobookshelf
     - AI & Apps:
+        - Home Assistant:
+            href: https://ha.lab.bismigel.dev
+            description: IoT, smart plugs & smart doors
+            icon: home-assistant
         - AI Chat (Open WebUI):
             href: https://chat.lab.bismigel.dev
             description: Local LLM chat + voice (malunggay-ai)
