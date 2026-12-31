@@ -144,7 +144,7 @@ spec:
               value: "https://llm.lab.bismigel.dev/v1"
             # Expose the interactive Saluyot XTX route plus the three explicit XTX modes.
             - name: OPENAI_API_CONFIGS
-              value: '{"0":{"model_ids":["route:local-xtx-interactive","xtx:xtx-dual","xtx:xtx-nitro","xtx:xtx-reference"]}}'
+              value: '{"0":{"model_ids":["route:local-xtx-interactive","xtx:nano-2m","xtx:nano-1m","xtx:nano-512k","xtx:nano-262k"]}}'
             - name: DEFAULT_MODELS
               value: "route:local-xtx-interactive"
             - name: TASK_MODEL_EXTERNAL
