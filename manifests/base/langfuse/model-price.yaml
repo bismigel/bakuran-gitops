@@ -48,7 +48,7 @@ spec:
               set -eu
               API=http://langfuse-web.langfuse.svc.cluster.local:3000/api/public
               AUTH="$(printf '%s:%s' "$PK" "$SK" | base64 | tr -d '\n')"
-              PATTERN='(?i)^(local-xtx|local-pool|local-a4500)$'
+              PATTERN='(?i)^(local-xtx|xtx-reference|xtx-nitro|xtx-dual)$'
               # check-then-create: `--fail` on the GET so a broken API is an error rather than "absent".
               have=$(curl -sf -H "Authorization: Basic $AUTH" "$API/models?limit=100" \
                      | grep -cF "$PATTERN" || true)
