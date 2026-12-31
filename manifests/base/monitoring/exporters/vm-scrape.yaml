@@ -415,3 +415,10 @@ data:
             labels:
               instance: 'malunggay-ai'
               host: 'malunggay-ai'
+      # Home Assistant Prometheus exporter (KP125M Cluster Power smart plug wattage/voltage/energy).
+      - job_name: 'home-assistant'
+        scrape_interval: 30s
+        metrics_path: /api/prometheus
+        bearer_token_file: /etc/prometheus/home-assistant-token/token
+        static_configs:
+          - targets: ['home-assistant.home-assistant.svc.cluster.local:8123']

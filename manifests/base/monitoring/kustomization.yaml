@@ -62,6 +62,7 @@ resources:
   - checks/jellyfin-login-watch.yaml
   - exporters/kube-state-metrics.yaml
   - exporters/malunggay-metrics-auth.yaml
+  - exporters/home-assistant-token.yaml
   - exporters/victoriametrics.yaml
   - exporters/vmalert.yaml
   - exporters/kube-vip.yaml

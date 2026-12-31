@@ -1,0 +1,17 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: home-assistant-prometheus-token
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden
+  target:
+    name: home-assistant-prometheus-token
+    creationPolicy: Owner
+  data:
+    - secretKey: token
+      remoteRef:
+        key: home-assistant-prometheus-token
