@@ -142,12 +142,13 @@ spec:
               value: "https://llm.lab.bismigel.dev/v1"
             - name: OPENAI_API_BASE_URLS
               value: "https://llm.lab.bismigel.dev/v1"
-            # Expose only the three interactive chat routes (carrying X-GPU-Priority: interactive) instead of
-            # all 22 backend models returned by the gateway's /v1/models.
+            # Expose the interactive Saluyot XTX route plus the three explicit XTX modes.
             - name: OPENAI_API_CONFIGS
-              value: '{"0":{"model_ids":["route:local-auto-interactive","route:local-a4500-interactive","route:local-xtx-interactive"]}}'
+              value: '{"0":{"model_ids":["route:local-xtx-interactive","xtx:xtx-dual","xtx:xtx-nitro","xtx:xtx-reference"]}}'
             - name: DEFAULT_MODELS
-              value: "route:local-auto-interactive"
+              value: "route:local-xtx-interactive"
+            - name: TASK_MODEL_EXTERNAL
+              value: "route:local-xtx-interactive"
             - name: OPENAI_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -158,10 +159,6 @@ spec:
                 secretKeyRef:
                   name: langfuse-gateway-client
                   key: GATEWAY_API_KEY
-            - name: DEFAULT_MODELS
-              value: "xtx:local-xtx"
-            - name: TASK_MODEL_EXTERNAL
-              value: "xtx:local-xtx"
             - name: ENABLE_OLLAMA_API
               value: "False"
             # Voice input: OpenAI-compatible STT -> vramsched direct /v1/audio -> speaches whisper-large-v3.
