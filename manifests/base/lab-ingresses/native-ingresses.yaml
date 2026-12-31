@@ -147,6 +147,8 @@ kind: Ingress
 metadata:
   name: artifact-server-lab
   namespace: artifact-server
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "25m"
 spec:
   ingressClassName: nginx-admin
   rules:
