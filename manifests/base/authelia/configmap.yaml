@@ -143,6 +143,7 @@ data:
             claims_policy: bakuran_id_token
             redirect_uris:
               - https://git.lab.bismigel.dev/user/oauth2/Authelia/callback
+              - https://git.bismigel.dev/user/oauth2/Authelia/callback
             scopes: [openid, profile, email, groups]
             token_endpoint_auth_method: client_secret_basic
           - client_id: immich
