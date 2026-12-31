@@ -1,14 +1,10 @@
 # OpenAI-compatible Voice server (`local/stt` faster-whisper + `local/tts` Kokoro-82M ONNX).
 # Step 5 (2026-12-10): the GTX 1660 Super is installed, so this is on the card instead of the CPU.
 #
-# WHICH CARD, AND WHY BY INDEX: the node publishes CDI devices `0`, `1`, `all` - there are no UUID device
-# names, so the pin is an index (`NVIDIA_VISIBLE_DEVICES=1`). Index is not self-evidently stable across a PCI
-# reorder, so an init container asserts the attached card IS the 1660 Super and fails loudly rather than
-# quietly running voice on the A4500, where the gemma lane holds 17.7 of 20 GB.
-#
-# No `nvidia.com/gpu` request on purpose: capacity is 2 and gemma takes 1, so a request for the remaining slot
-# is handed to whichever card the device plugin picks next - possibly the A4500 again after a gemma restart.
-# The two lanes share the 1660 Super by CDI pinning instead; VRAM budget is documented in ai-platform.md.
+# The GTX 1660 SUPER is the only NVIDIA card currently visible on malunggay-ai, at CDI index `0`
+# (verified with `nvidia-ctk cdi list` and `nvidia-smi -L`). Index `1` fails OCI device injection.
+# Keep the init container's model check: if PCI enumeration changes, fail closed rather than run
+# voice on a different card. No device-plugin resource request: this deployment uses CDI pinning.
 #
 # Resource share on malunggay-ai (7000m CPU / 17.93 GiB RAM Allocatable): the CPU share is no
 # longer the point; the RAM limit rises because the models and the CUDA context live in host RAM too.
@@ -51,7 +47,7 @@ spec:
             runAsUser: 0
           env:
             - name: NVIDIA_VISIBLE_DEVICES
-              value: "1"
+              value: "0"
             - name: NVIDIA_DRIVER_CAPABILITIES
               value: compute,utility
           # Required by the inference ResourceQuota: every container (init included) must declare
@@ -74,7 +70,7 @@ spec:
               containerPort: 8000
           env:
             - name: NVIDIA_VISIBLE_DEVICES
-              value: "1"
+              value: "0"
             - name: NVIDIA_DRIVER_CAPABILITIES
               value: compute,utility
             - name: WHISPER__INFERENCE_DEVICE
