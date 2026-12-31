@@ -189,3 +189,13 @@ data:
               - https://langfuse.lab.bismigel.dev/api/auth/callback/custom
             scopes: [openid, profile, email]
             token_endpoint_auth_method: client_secret_basic
+          - client_id: home-assistant
+            client_name: Home Assistant
+            public: true
+            authorization_policy: one_factor
+            claims_policy: bakuran_id_token
+            require_pkce: true
+            pkce_challenge_method: S256
+            redirect_uris:
+              - https://ha.lab.bismigel.dev/auth/oidc/callback
+            scopes: [openid, profile, email, groups]
