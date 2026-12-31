@@ -158,6 +158,10 @@ spec:
                 secretKeyRef:
                   name: langfuse-gateway-client
                   key: GATEWAY_API_KEY
+            - name: DEFAULT_MODELS
+              value: "xtx:local-xtx"
+            - name: TASK_MODEL_EXTERNAL
+              value: "xtx:local-xtx"
             - name: ENABLE_OLLAMA_API
               value: "False"
             # Voice input: OpenAI-compatible STT -> vramsched direct /v1/audio -> speaches whisper-large-v3.
