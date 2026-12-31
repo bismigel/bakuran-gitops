@@ -1,5 +1,5 @@
 # NOTE: Homepage reads /app/config at startup, and the seed init-container copies
-# this ConfigMap to the PVC only on pod start. After editing, restart it:
+# this ConfigMap to the PVC/emptyDir only on pod start. After editing, restart it:
 #   kubectl -n homepage rollout restart deploy/homepage
 apiVersion: v1
 kind: ConfigMap
@@ -11,169 +11,189 @@ metadata:
 data:
   settings.yaml: |
     demo: false
-    title: "Bakuran Sosyal Dashboard"
+    title: "Bakuran Homelab"
+    favicon: https://homepage.lab.bismigel.dev/favicon.ico
     theme: dark
+    color: slate
+    headerStyle: boxedWidgets
+    statusStyle: dot
+    cardBlur: sm
+    useEqualHeights: true
+    hideVersion: true
+    showStats: false
+    quicklaunch:
+      searchDescriptions: true
+      hideInternetSearch: false
+      showSearchSuggestions: true
+      hideVisitURL: true
     layout:
-      Admin:
-        icon: mdi-shield-account
+      AI & Inference:
+        icon: mdi-chip
+        style: row
+        columns: 5
+      Smart Home & Personal:
+        icon: mdi-home-automation
         style: row
         columns: 4
-      Media:
+      Media & Reading:
         icon: mdi-movie-open
         style: row
-        columns: 4
-      Photos:
-        icon: mdi-image-multiple
-        style: row
-        columns: 2
-      Reading:
-        icon: mdi-book-open-page-variant
-        style: row
-        columns: 3
-      AI & Apps:
-        icon: mdi-robot
+        columns: 5
+      Platform & Observability:
+        icon: mdi-server-network
         style: row
         columns: 4
-      Infrastructure:
-        icon: mdi-server
+      Public Sites & Apps:
+        icon: mdi-web
         style: row
-        columns: 4
+        columns: 5
   services.yaml: |
-    - Admin:
-        - ArgoCD:
-            href: https://argocd.lab.bismigel.dev
-            description: GitOps / cluster apps
-            icon: argocd
-        - Argo Workflows:
-            href: https://argo.lab.bismigel.dev
-            description: Cluster workflows
-            icon: argo-cd
-        - Grafana:
-            href: https://grafana.lab.bismigel.dev
-            description: Dashboards (incl. Homelab Power)
-            icon: grafana
-        - Longhorn:
-            href: https://longhorn.lab.bismigel.dev
-            description: Storage
-            icon: longhorn
-        - Network & Cilium:
-            href: https://grafana.lab.bismigel.dev/d/homelab-network/network
-            description: Perimeter, WireGuard, switch and Cilium health
-            icon: kubernetes
-    - Media:
+    - AI & Inference:
+        - AI Chat:
+            href: https://chat.lab.bismigel.dev
+            description: Open WebUI · Saluyot IQ3R-S 1M + voice + web search
+            icon: open-webui
+        - Saluyot XTX:
+            href: http://192.168.10.91:8000
+            description: Dual RX 7900 XTX · vramsched (2m / 1m / 512k / 262k)
+            icon: mdi-expansion-card
+            siteMonitor: http://192.168.10.91:8000/healthz
+        - Malunggay GPU:
+            href: https://vramsched-malunggay.lab.bismigel.dev/ui
+            description: GTX 1660S · Whisper STT, Kokoro TTS, embed & rerank
+            icon: nvidia
+        - Langfuse:
+            href: https://langfuse.lab.bismigel.dev
+            description: AI Gateway, LLM traces & evals
+            icon: langfuse
+            siteMonitor: http://langfuse-web.langfuse.svc.cluster.local:3000/api/public/health
+        - Artifact Server:
+            href: https://artifact.lab.bismigel.dev
+            description: Immutable agent review artifacts
+            icon: mdi-file-document-outline
+    - Smart Home & Personal:
+        - Home Assistant:
+            href: https://ha.lab.bismigel.dev
+            description: IoT, smart plugs, wattage & smart doors
+            icon: home-assistant
+            siteMonitor: http://home-assistant.home-assistant.svc.cluster.local:8123/manifest.json
+        - Immich:
+            href: https://immich.lab.bismigel.dev
+            description: Self-hosted photo & video library
+            icon: immich
+            siteMonitor: http://immich-server.immich.svc.cluster.local:2283/api/server/ping
+        - Vaultwarden:
+            href: https://vault.lab.bismigel.dev
+            description: Bitwarden-compatible password vault
+            icon: vaultwarden
+            siteMonitor: http://vaultwarden.vaultwarden.svc.cluster.local:80/alive
+        - Authelia SSO:
+            href: https://auth.lab.bismigel.dev
+            description: Unified OIDC, 2FA & Passkeys
+            icon: authelia
+            siteMonitor: http://authelia.authelia.svc.cluster.local:9091/api/health
+    - Media & Reading:
         - Jellyfin:
             href: https://jellyfin.lab.bismigel.dev
-            description: Media server (QSV transcoding)
+            description: Media server (Intel QSV transcoding)
             icon: jellyfin
+            siteMonitor: http://jellyfin.default.svc.cluster.local:8096/health
         - Sonarr:
             href: https://sonarr.lab.bismigel.dev
-            description: TV show management
+            description: TV & anime automation
             icon: sonarr
         - Radarr:
             href: https://radarr.lab.bismigel.dev
-            description: Movie management
+            description: Movie automation
             icon: radarr
         - Prowlarr:
             href: https://prowlarr.lab.bismigel.dev
-            description: Indexer manager
+            description: Torrent & Usenet indexers
             icon: prowlarr
         - Bazarr:
             href: https://bazarr.lab.bismigel.dev
-            description: Subtitles
+            description: Automated subtitles
             icon: bazarr
         - qBittorrent:
             href: https://qbittorrent.lab.bismigel.dev
-            description: Torrent downloads
+            description: Torrent client (VPN egress)
             icon: qbittorrent
         - SABnzbd:
             href: https://sabnzbd.lab.bismigel.dev
-            description: Usenet downloads
+            description: Usenet downloader
             icon: sabnzbd
-    - Photos:
-        - Immich:
-            href: https://immich.lab.bismigel.dev
-            description: Photo library (MacBook storage)
-            icon: immich
-    - Reading:
         - Kavita:
             href: https://kavita.lab.bismigel.dev
-            description: Books (EPUB/PDF/CBZ) with highlights
+            description: EPUB / PDF / CBZ library
             icon: kavita
         - LazyLibrarian:
             href: https://lazylibrarian.lab.bismigel.dev
-            description: Book manager (Prowlarr → SAB → /books)
+            description: Book acquisition pipeline
             icon: mdi-book-search
         - Audiobookshelf:
             href: https://audiobookshelf.lab.bismigel.dev
-            description: Audiobooks + podcasts (/mnt/media/audiobooks)
+            description: Audiobooks & podcasts
             icon: audiobookshelf
-    - AI & Apps:
-        - Home Assistant:
-            href: https://ha.lab.bismigel.dev
-            description: IoT, smart plugs & smart doors
-            icon: home-assistant
-        - AI Chat (Open WebUI):
-            href: https://chat.lab.bismigel.dev
-            description: Local LLM chat + voice (malunggay-ai)
-            icon: open-webui
-        - Langfuse:
-            href: https://langfuse.lab.bismigel.dev
-            description: LLM traces & evals
-            icon: langfuse
-        - vramsched:
-            href: https://vramsched-malunggay.lab.bismigel.dev/ui
-            description: Malunggay GPU scheduler & modes
-            icon: nvidia
-        - Artifact Server:
-            href: https://artifact.lab.bismigel.dev
-            description: Review artifacts
-            icon: mdi-file-document-outline
+    - Platform & Observability:
+        - Grafana:
+            href: https://grafana.lab.bismigel.dev
+            description: Dashboards, Homelab Power & VictoriaMetrics
+            icon: grafana
+            siteMonitor: http://grafana.monitoring.svc.cluster.local:3000/api/health
+        - Network & Cilium:
+            href: https://grafana.lab.bismigel.dev/d/homelab-network/network
+            description: Perimeter, WireGuard, switch & Cilium
+            icon: kubernetes
+        - ArgoCD:
+            href: https://argocd.lab.bismigel.dev
+            description: GitOps continuous delivery
+            icon: argocd
+        - Argo Workflows:
+            href: https://argo.lab.bismigel.dev
+            description: Cluster automation & restore drills
+            icon: argo-cd
+        - Longhorn:
+            href: https://longhorn.lab.bismigel.dev
+            description: Distributed block storage & backups
+            icon: longhorn
+        - Forgejo:
+            href: https://git.lab.bismigel.dev
+            description: Source-of-truth Git forge & CI
+            icon: forgejo
+            siteMonitor: http://forgejo-http.forgejo.svc.cluster.local:3000/api/healthz
+        - OPNsense:
+            href: https://192.168.10.1
+            description: Router, firewall & Unbound DNS
+            icon: opnsense
+        - Runbook:
+            href: https://runbook.lab.bismigel.dev
+            description: Day-2 operations & alert runbooks
+            icon: mdi-book-open-variant
+    - Public Sites & Apps:
         - Jiffley Realms:
             href: https://realms.jiffley.com
             description: Jiffley Realms game
             icon: mdi-sword-cross
         - EasyShortlist:
             href: https://shortlist.jiffley.com
-            description: Resume shortlisting
+            description: AI resume shortlisting
             icon: mdi-account-search
         - Jiffley Labs:
             href: https://jiffley.com
-            description: Jiffley Labs site
+            description: Jiffley Labs landing site
             icon: mdi-domain
-    - Infrastructure:
-        - Kubernetes API:
-            href: https://192.168.10.82:6443
-            description: k3s API server
-            icon: kubernetes
-        - OPNsense:
-            href: https://192.168.10.1
-            description: Router, firewall & Unbound DNS
-            icon: opnsense
-        - Homepage:
-            href: https://homepage.lab.bismigel.dev
-            description: This dashboard
-        - Status:
+        - bismigel.dev:
+            href: https://bismigel.dev
+            description: Portfolio & homelab writeups
+            icon: mdi-account-circle
+        - Status Page:
             href: https://status.bismigel.dev
-            description: Public status page
-        - Forgejo:
-            href: https://git.lab.bismigel.dev
-            description: Source-of-truth Git forge
-            icon: forgejo
-        - Authelia SSO:
-            href: https://auth.lab.bismigel.dev
-            description: Unified SSO & Passkeys
-            icon: authelia
-        - Vaultwarden:
-            href: https://vault.lab.bismigel.dev
-            description: Password vault
-            icon: vaultwarden
-        - Runbook:
-            href: https://runbook.lab.bismigel.dev
-            description: Homelab runbooks
-            icon: mdi-book-open-variant
+            description: Public uptime & incident status
+            icon: mdi-heart-pulse
+            siteMonitor: https://status.bismigel.dev
   kubernetes.yaml: |
     mode: cluster
-    ingress: true
+    ingress: false
     showNodes: true
     showPods: true
   resources.yaml: |
@@ -181,18 +201,34 @@ data:
     memory: true
     disk: /
   widgets.yaml: |
-    - resources:
-        cpu: true
-        memory: true
-        disk: /
+    - kubernetes:
+        cluster:
+          show: true
+          cpu: true
+          memory: true
+          showLabel: true
+          label: "Bakuran k3s"
+        nodes:
+          show: true
+          cpu: true
+          memory: true
+          showLabel: true
     - search:
         provider: duckduckgo
         target: _blank
+    - openmeteo:
+        label: Manila
+        latitude: 14.5995
+        longitude: 120.9842
+        timezone: Asia/Manila
+        units: metric
+        cache: 15
     - datetime:
         text_size: xl
         format:
           timeStyle: short
-          dateStyle: long
+          dateStyle: medium
+          timeZone: Asia/Manila
   bookmarks.yaml: |
     - Repos:
         - Forgejo:
@@ -222,79 +258,62 @@ data:
         - vramsched:
             - abbr: VS
               href: https://github.com/bismigel/vramsched
-    - Services:
-        - Jellyfin (public):
-            - abbr: JF
-              href: https://jellyfin.bismigel.dev
-        - ArgoCD (public):
-            - abbr: AR
-              href: https://argocd.bismigel.dev
-        - Forgejo (public):
-            - abbr: FJ
-              href: https://git.bismigel.dev
-        - Artifact Server (public):
-            - abbr: AF
-              href: https://artifact.bismigel.dev
+    - Cloud & Ops:
         - Cloudflare:
             - abbr: CF
               href: https://dash.cloudflare.com/c13ab6fbc2a53cfe719bca75fdc825c2
-        - Cloudflare Zero Trust:
+        - Zero Trust:
             - abbr: ZT
               href: https://one.dash.cloudflare.com
-        - R2:
+        - R2 Storage:
             - abbr: R2
               href: https://dash.cloudflare.com/c13ab6fbc2a53cfe719bca75fdc825c2/r2
         - Bitwarden:
             - abbr: BW
               href: https://vault.bitwarden.com
+        - Bookmarks Export:
+            - abbr: BM
+              href: https://git.lab.bismigel.dev/bismigel/homelab-context/src/branch/main/docs/reference/bookmarks.html
     - Docs:
         - Runbook:
             - abbr: RB
               href: https://runbook.bismigel.dev
-        - Technical reference:
+        - Bakuran Writeup:
             - abbr: TR
               href: https://bismigel.dev/projects/bakuran-homelab/
-        - Forgejo docs:
-            - abbr: FJ
-              href: https://forgejo.org/docs/latest/
-        - NixOS packages:
+        - Home Assistant:
+            - abbr: HA
+              href: https://www.home-assistant.io/docs/
+        - NixOS Packages:
             - abbr: NX
               href: https://search.nixos.org/packages
-        - NixOS options:
-            - abbr: NX
-              href: https://search.nixos.org/options
-        - Kubernetes:
-            - abbr: K8s
-              href: https://kubernetes.io/docs/home/
-        - ArgoCD docs:
-            - abbr: AR
-              href: https://argo-cd.readthedocs.io/
-        - External Secrets:
-            - abbr: ESO
-              href: https://external-secrets.io/
-        - Longhorn:
-            - abbr: LH
-              href: https://longhorn.io/docs/
-        - SOPS:
-            - abbr: SO
-              href: https://getsops.io/
-        - Cilium:
+        - Cilium Docs:
             - abbr: CI
               href: https://docs.cilium.io/
-        - Native vs encapsulation:
-            - abbr: NB
-              href: https://bismigel.dev/posts/2026-10-19-native-vs-encapsulation/
-        - Cilium VXLAN troubleshooting:
-            - abbr: CT
-              href: https://bismigel.dev/posts/2026-10-19-cilium-vxlan-troubleshooting/
-        - ingress-nginx:
-            - abbr: NG
-              href: https://kubernetes.github.io/ingress-nginx/
-        - nixos-k3s:
-            - abbr: NK
-              href: https://github.com/niki-on-github/nixos-k3s
+        - ArgoCD Docs:
+            - abbr: AR
+              href: https://argo-cd.readthedocs.io/
   docker.yaml: ""
-  custom.css: ""
+  custom.css: |
+    body {
+      background:
+        radial-gradient(1200px 600px at 15% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+        radial-gradient(900px 500px at 85% 0%, rgba(168, 85, 247, 0.09), transparent 55%),
+        #0b1120 !important;
+      background-attachment: fixed;
+    }
+    .service-card {
+      border: 1px solid rgba(148, 163, 184, 0.14) !important;
+      transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease !important;
+    }
+    .service-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.40) !important;
+    }
+    .bookmark-group {
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+      padding-top: 0.75rem;
+    }
   custom.js: ""
   proxmox.yaml: ""
 ---
@@ -359,6 +378,8 @@ kind: Service
 metadata:
   name: homepage
   namespace: homepage
+  labels:
+    app.kubernetes.io/name: homepage
 spec:
   type: ClusterIP
   selector:
