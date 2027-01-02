@@ -98,10 +98,24 @@ spec:
     - { port: 3200, name: http }
     - { port: 4317, name: otlp-grpc }
 ---
+# RETAINED 2027-01-02: the 20270102 indexdb partition is corrupt after a node
+# ephemeral-storage eviction. Keep this claim for forensics; it is intentionally
+# still declared so ArgoCD cannot prune it.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: victoria-traces-data
+  namespace: observability
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: { requests: { storage: 10Gi } }
+---
+# Fresh active claim from 2027-01-02. The corrupt claim above remains untouched.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: victoria-traces-data-v2
   namespace: observability
 spec:
   accessModes: [ReadWriteOnce]
@@ -145,7 +159,7 @@ spec:
             periodSeconds: 10
       volumes:
         - name: data
-          persistentVolumeClaim: { claimName: victoria-traces-data }
+          persistentVolumeClaim: { claimName: victoria-traces-data-v2 }
 ---
 apiVersion: v1
 kind: Service
