@@ -56,9 +56,16 @@ spec:
                   fail=0       # hostnames that did not answer (reported to Alertmanager)
                   pushfail=0   # alert deliveries that failed (the only real job failure)
 
-                  check() { # <ingress-service> <hostname> <class>
-                    svc="$1"; h="$2"; cls="$3"
-                    code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' -H "Host: $h" "http://$svc/" || echo 000)
+                  check() { # <ingress-service> <hostname> <class> [scheme]
+                    svc="$1"; h="$2"; cls="$3"; scheme="${4:-http}"
+                    if [ "$scheme" = https ]; then
+                      # Keep SNI/Host on the published name while connecting to the
+                      # in-cluster Service; Authelia rejects an http target URL.
+                      code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' \
+                        --connect-to "$h:443:$svc:443" "https://$h/" || echo 000)
+                    else
+                      code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' -H "Host: $h" "http://$svc/" || echo 000)
+                    fi
                     case "$code" in
                       404|000|5*)
                         echo "FAIL $h [$cls] -> $code"
@@ -102,7 +109,7 @@ spec:
                            sonarr.lab.bismigel.dev radarr.lab.bismigel.dev prowlarr.lab.bismigel.dev \
                            bazarr.lab.bismigel.dev qbittorrent.lab.bismigel.dev \
                            sabnzbd.lab.bismigel.dev lazylibrarian.lab.bismigel.dev; do
-                    check ingress-nginx-admin-controller.ingress-nginx-admin.svc.cluster.local "$h" lab
+                    check ingress-nginx-admin-controller.ingress-nginx-admin.svc.cluster.local "$h" lab https
                   done
 
                   echo "failures: $fail (reported), delivery failures: $pushfail"
