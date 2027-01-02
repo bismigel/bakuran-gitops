@@ -142,9 +142,10 @@ spec:
               value: "https://llm.lab.bismigel.dev/v1"
             - name: OPENAI_API_BASE_URLS
               value: "https://llm.lab.bismigel.dev/v1"
-            # Expose the interactive Saluyot XTX route plus the three explicit XTX modes.
+            # Expose only the interactive Saluyot XTX gateway route. Explicit XTX
+            # presets are intentionally not advertised in this OpenWebUI catalog.
             - name: OPENAI_API_CONFIGS
-              value: '{"0":{"model_ids":["route:local-xtx-interactive","xtx:nano-2m","xtx:nano-1m","xtx:nano-512k","xtx:nano-262k"]}}'
+              value: '{"0":{"model_ids":["route:local-xtx-interactive"]}}'
             - name: DEFAULT_MODELS
               value: "route:local-xtx-interactive"
             - name: TASK_MODEL_EXTERNAL
